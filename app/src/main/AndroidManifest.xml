@@ -20,6 +20,13 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!--
+      电池优化白名单：设置页可一键申请「不受电池优化限制」，
+      避免系统限制后台运行导致 NotificationListenerService 漏录通知。
+      该权限只用于拉起系统弹窗，不涉及数据访问。
+    -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <application
         android:name=".App"
         android:allowBackup="true"

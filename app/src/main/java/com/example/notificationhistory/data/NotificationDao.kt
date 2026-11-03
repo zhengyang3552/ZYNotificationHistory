@@ -10,12 +10,11 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface NotificationDao {
 
-    /** 常驻通知优先、其余按时间倒序（与原行为一致） */
+    /** 纯时间倒序：最新的通知在最上面（常驻通知同样按时间参与排序，不再置顶） */
     @Query(
         """
         SELECT * FROM notifications
-        ORDER BY CASE WHEN isOngoing = 1 AND isDeleted = 0 THEN 1 ELSE 0 END DESC,
-                 timestamp DESC
+        ORDER BY timestamp DESC, id DESC
         """
     )
     fun observeAll(): Flow<List<NotificationEntity>>

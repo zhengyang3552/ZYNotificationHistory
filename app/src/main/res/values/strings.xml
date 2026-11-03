@@ -95,6 +95,12 @@
     <string name="settings_permission_summary">用于读取通知栏消息，权限仅授权给本应用</string>
     <string name="settings_permission_action">系统设置</string>
 
+    <string name="settings_battery">电池优化</string>
+    <string name="settings_battery_summary">系统为省电会限制后台运行，关闭电池优化可避免通知漏录</string>
+    <string name="settings_battery_ignored">已关闭</string>
+    <string name="settings_battery_action">去关闭</string>
+    <string name="settings_battery_unavailable">未找到电池优化设置页，请手动前往系统设置</string>
+
     <string name="settings_record_count">本地已存 %1$d 条记录</string>
     <string name="settings_clear_all">清空全部记录</string>
     <string name="settings_clear_summary">删除本机保存的所有通知记录</string>

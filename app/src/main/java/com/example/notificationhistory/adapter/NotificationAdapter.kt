@@ -26,7 +26,7 @@ import com.google.android.material.color.MaterialColors
  * 通知列表适配器。
  *
  * 条目分两类：
- * - [DisplayItem.Single]：独立通知卡片（含常置顶的常驻通知）；
+ * - [DisplayItem.Single]：独立通知卡片（含常驻通知，按时间排序不置顶）；
  * - [DisplayItem.Stack]：同一应用的堆叠卡片，正面展示最新一条，
  *   点击展开后逐条列出历史消息，视觉与应用图标「消息流堆叠」一致。
  *

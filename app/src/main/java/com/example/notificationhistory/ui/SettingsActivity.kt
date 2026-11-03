@@ -11,6 +11,7 @@ import com.example.notificationhistory.R
 import com.example.notificationhistory.data.NotificationRepository
 import com.example.notificationhistory.databinding.ActivitySettingsBinding
 import com.example.notificationhistory.util.AppPreferences
+import com.example.notificationhistory.util.BatteryOptimization
 import com.example.notificationhistory.util.NotificationAccess
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -50,6 +51,7 @@ class SettingsActivity : AppCompatActivity() {
         setupShowPackageSwitch()
         setupRetentionRow()
         setupPermissionSection()
+        setupBatterySection()
         setupStorageSection()
         setupAboutSection()
         observeRecordCount()
@@ -58,6 +60,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermissionState()
+        refreshBatteryState()
     }
 
     // ---------------------------------------------------------------- 初始化
@@ -187,6 +190,18 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupBatterySection() {
+        binding.rowBattery.setOnClickListener {
+            if (!BatteryOptimization.openSettings(this)) {
+                Snackbar.make(
+                    binding.root,
+                    R.string.settings_battery_unavailable,
+                    Snackbar.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     private fun setupStorageSection() {
         binding.btnClearAll.setOnClickListener {
             if (recordCount <= 0) {
@@ -239,6 +254,23 @@ class SettingsActivity : AppCompatActivity() {
             ContextCompat.getColor(
                 this,
                 if (granted) R.color.md_theme_primary else R.color.md_theme_error
+            )
+        )
+    }
+
+    /**
+     * 电池优化状态：已加入白名单显示「已关闭」（主色），否则显示「去关闭」
+     * 并以错误色提醒——系统限制后台时通知会漏录。
+     */
+    private fun refreshBatteryState() {
+        val ignoring = BatteryOptimization.isIgnoring(this)
+        binding.tvBatteryValue.setText(
+            if (ignoring) R.string.settings_battery_ignored else R.string.settings_battery_action
+        )
+        binding.tvBatteryValue.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (ignoring) R.color.md_theme_primary else R.color.md_theme_error
             )
         )
     }

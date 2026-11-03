@@ -8,7 +8,7 @@ import com.example.notificationhistory.data.NotificationEntity
  * 与数据库记录一一对应的[Single]之外，同一应用的普通通知会聚合为[Stack]：
  * 卡片默认只展示最新一条，其余作为「历史消息」折叠在堆叠中，
  * 视觉上复刻应用图标「消息流堆叠」的层次效果。
- * 常驻通知不参与堆叠，保持独立置顶卡片。
+ * 常驻通知不参与堆叠，但同样按时间排在所属位置（不强制置顶）。
  */
 sealed class DisplayItem {
 
@@ -35,29 +35,44 @@ sealed class DisplayItem {
 
     companion object {
 
+        /** 展示项在列表中的占位：常驻单条，或某个应用的堆叠组（首条记录的位置） */
+        private sealed class Slot {
+            data class Ongoing(val record: NotificationEntity) : Slot()
+            data class Group(val packageName: String) : Slot()
+        }
+
         /**
          * 把按时间倒序的记录流组装为展示项。
-         * 常驻（未删除）记录保持独立置顶；其余按包名归组，
-         * 组的先后顺序跟随组内最新一条的时间（即输入流顺序）。
+         * 展示顺序严格跟随输入流（最新一条在最上面）：
+         * - 常驻（未删除）记录占一个独立卡片，出现在它的时间位置上；
+         * - 其余按包名归组，堆叠卡片出现在组内最新一条的位置。
          */
         fun from(records: List<NotificationEntity>): List<DisplayItem> {
-            val items = mutableListOf<DisplayItem>()
             val groups = LinkedHashMap<String, MutableList<NotificationEntity>>()
+            val slots = mutableListOf<Slot>()
             for (record in records) {
                 if (record.isOngoing && !record.isDeleted) {
-                    items += Single(record)
+                    slots += Slot.Ongoing(record)
                     continue
                 }
-                groups.getOrPut(record.packageName) { mutableListOf() }.add(record)
-            }
-            for ((packageName, list) in groups) {
-                items += if (list.size > 1) {
-                    Stack(packageName, list)
+                val group = groups[record.packageName]
+                if (group == null) {
+                    groups[record.packageName] = mutableListOf(record)
+                    slots += Slot.Group(record.packageName)
                 } else {
-                    Single(list.first())
+                    group += record
                 }
             }
-            return items
+
+            return slots.map { slot ->
+                when (slot) {
+                    is Slot.Ongoing -> Single(slot.record)
+                    is Slot.Group -> {
+                        val list = groups[slot.packageName].orEmpty()
+                        if (list.size > 1) Stack(slot.packageName, list) else Single(list.first())
+                    }
+                }
+            }
         }
     }
 }
