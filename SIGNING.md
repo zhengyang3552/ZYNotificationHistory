@@ -42,9 +42,33 @@ gh secret set KEY_ALIAS --repo zhengyang3552/ZYNotificationHistory --body "zy_re
 gh secret set KEY_PASSWORD --repo zhengyang3552/ZYNotificationHistory --body "<密码>"
 ```
 
+## 统一的构建产物（CI）
+
+CI 只产出**一个**可安装包 —— `assembleRelease` 的正式构建：
+
+- debug 变体只用于跑单测 / lint，不再单独出包，所以不存在「debug 包和正式包不一样」
+- debug / release 共用同一 `signingConfig`、同一 `versionCode` / `versionName`，
+  任意两个 CI 包之间都能互相覆盖安装
+- 签名方案 v1 + v2 + v3 全开（v1 兜底老系统与部分第三方安装器）
+
+版本号规则（`app/build.gradle`）：
+
+```
+versionCode = 7 + GITHUB_RUN_NUMBER   // 单调递增，避免同版本号 / 降级装不上
+versionName = tag 名（tag 构建）或 0.0.1（分支构建）
+```
+
+产物获取方式：
+
+| 来源 | 说明 |
+| --- | --- |
+| `main` 分支 push 后的 `ci-latest` 预发布 | 直链，永远指向最新构建：`https://github.com/zhengyang3552/ZYNotificationHistory/releases/download/ci-latest/ZYNotificationHistory-latest.apk` |
+| Actions 运行页的 artifact | 是 zip，需解压出 `ZYNotificationHistory-latest.apk` 再安装 |
+| `v*` 标签 | 正式 Release，包名 `ZYNotificationHistory-<tag>.apk` |
+
 ## 发版流程
 
-1. 更新 `app/build.gradle` 中的 `versionCode`（+1）与 `versionName`
+1. （可选）更新 `app/build.gradle` 里的 `versionName` 基线；`versionCode` 由 CI 自动递增，无需手改
 2. 提交并打 `v*` 标签推送，CI 的 release job 自动构建签名包并发布到 GitHub Releases
 3. 在 Release 的 CI Step Summary 里核对签名指纹是否仍为上面的固定值
 

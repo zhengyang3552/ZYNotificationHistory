@@ -12,8 +12,18 @@ android {
         applicationId "com.example.notificationhistory"
         minSdk 24
         targetSdk 34
-        versionCode 6
-        versionName "0.0.1"
+
+        // 版本号统一由 CI 注入，debug / release 两个变体拿到的是同一组值：
+        //   BUILD_NUMBER = GITHUB_RUN_NUMBER -> versionCode = 7 + N（单调递增）
+        // 这样「后构建的包一定比先构建的高」，不会因为同版本号或降级而装不上；
+        // 本地构建（没有 BUILD_NUMBER）回退到 7，仅供调试。
+        def ciBuild = (System.getenv('BUILD_NUMBER') ?: '').trim()
+        def autoVersionCode = (ciBuild ==~ /\d+/) ? (7 + ciBuild.toInteger()) : 7
+        versionCode autoVersionCode
+
+        // 版本名：tag 构建用 tag 名（v0.0.2 -> 0.0.2），其余回退到 0.0.1
+        def ciName = (System.getenv('VERSION_NAME') ?: '').trim().replaceFirst(/^v/, '')
+        versionName(ciName ?: '0.0.1')
     }
 
     signingConfigs {
@@ -31,6 +41,11 @@ android {
                 storePassword System.getenv('KEYSTORE_PASSWORD') ?: ''
                 keyAlias System.getenv('KEY_ALIAS') ?: ''
                 keyPassword System.getenv('KEY_PASSWORD') ?: ''
+                // 三种签名方案全开：v1 兜底老系统 / 部分第三方安装器，v2 为 Android 7+
+                // 主力方案，v3 支持密钥轮换。三者共存时任何 Android 版本都能装。
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
             }
         }
     }
@@ -38,7 +53,8 @@ android {
     buildTypes {
         release {
             // 仅在提供签名文件时启用固定签名；本地无 KEYSTORE_PATH 时使用默认
-            // debug 签名，不影响本地构建（正式发布一律走 CI，见 SIGNING.md）
+            // debug 签名，不影响本地构建（正式发布一律走 CI，见 SIGNING.md）。
+            // CI 的产物就是这个变体 —— debug 变体只用来跑单测 / lint。
             if (System.getenv('KEYSTORE_PATH') != null) {
                 signingConfig signingConfigs.release
             }
@@ -46,8 +62,8 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
-            // CI 提供签名环境（KEYSTORE_PATH）时，debug 包同样使用固定签名，
-            // 与 release 包同证书，保证 debug → release 可覆盖升级
+            // 与 release 共用同一 signingConfig、同一 versionCode / versionName：
+            // 本地 debug 包与 CI 包可以互相覆盖安装，不会出现签名/版本冲突
             if (System.getenv('KEYSTORE_PATH') != null) {
                 signingConfig signingConfigs.release
             }

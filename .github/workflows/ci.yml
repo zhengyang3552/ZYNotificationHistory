@@ -1,11 +1,18 @@
 name: CI
 
-# 统一 Android CI 规范（与 ZYEmail / RemoteFileManager 同构）：
-#   push main / v* 标签 / PR / 手动触发；质量门(build) -> lint -> release 三段。
-# Release 签名固定：从 GitHub Secrets 注入统一发布 keystore
-# （KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD），
-# 所有版本的签名证书一致，用户可稳定覆盖安装与升级；未配置 Secret 时
-# release job 直接失败（绝不出随机签名的包），配置方法见 SIGNING.md。
+# 统一 Android CI（与 ZYEmail / RemoteFileManager 同构）：
+#   push main / v* 标签 / PR / 手动触发；质量门(build) -> lint -> 发布。
+#
+# 签名与版本号统一（本文件的核心约定）：
+#   * CI 只产出「一个」可安装包：assembleRelease 的正式构建，签名来自 Secrets 里的
+#     固定发布 keystore。debug 变体只用于跑单测 / lint，不再单独出包，
+#     所以不存在「debug 包和正式包不一样」的问题。
+#   * debug / release 共用同一 signingConfig、同一 versionCode / versionName
+#     （见 app/build.gradle），任意两个 CI 包之间都能互相覆盖安装。
+#   * versionCode = 7 + GITHUB_RUN_NUMBER，单调递增，避免同版本号 / 降级装不上。
+#   * main 分支 push 会把包挂到固定 tag 的预发布 ci-latest，直链可直接下载安装：
+#     https://github.com/<owner>/<repo>/releases/download/ci-latest/ZYNotificationHistory-latest.apk
+#   * v* 标签 push 走正式 Release，包名带 tag：ZYNotificationHistory-v0.0.2.apk
 
 on:
   push:
@@ -33,13 +40,20 @@ permissions:
 env:
   ANDROID_COMPILE_SDK: '34'
   ANDROID_BUILD_TOOLS: '34.0.0'
+  # 版本号注入：debug / release 两个变体读到的是同一组值
+  BUILD_NUMBER: ${{ github.run_number }}
+  # 只有 tag 构建用 tag 名当 versionName（v0.0.2 -> 0.0.2），分支构建留空 -> 回退 0.0.1
+  VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
 
 jobs:
-  # ------------------------------------------------------- 单测 + Debug 构建
+  # ------------------------------------- 单测 + 构建唯一的签名 APK + 发布 ci-latest
   build:
-    name: 测试 / 构建 Debug APK
+    name: 测试 / 构建签名 APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # 发布 ci-latest 预发布需要写权限（只有 main push 会走到那一步）
+    permissions:
+      contents: write
     steps:
       - name: 检出代码
         uses: actions/checkout@v7
@@ -70,10 +84,9 @@ jobs:
             echo "sdkmanager not found, fallback to preinstalled SDK"
           fi
 
-      # debug 包同样使用固定签名：还原 keystore 后，build.gradle 的 debug
-      # buildType 会自动挂上同一把证书；Secret 缺失时退回默认调试签名并告警
-      # （PR 来自 fork 等场景拿不到 Secrets，不能因此挡住质量门）
-      - name: 还原固定签名 keystore（debug 包同样签名）
+      # 现在 CI 的唯一产物就是签名包，缺 Secret 直接失败（绝不出随机签名的包，
+      # 否则用户已安装的版本将无法覆盖升级；配置方法见 SIGNING.md）
+      - name: 还原固定签名 keystore
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -81,8 +94,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
-            echo "::warning::未配置 KEYSTORE_BASE64 等 Secret，本次 debug 包将使用随机调试签名（配置方法见 SIGNING.md）"
-            exit 0
+            echo "::error::未配置 KEYSTORE_BASE64 等 Secret，无法产出签名固定的包（配置方法见 SIGNING.md）"
+            exit 1
           fi
           echo "$KEYSTORE_B64" | base64 -d > app/release.keystore
           {
@@ -95,41 +108,52 @@ jobs:
       - name: 单元测试
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
 
-      - name: 构建 Debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+      # debug 变体只用于上面的单测和下面的 lint，这里构建的是唯一会分发的包：
+      # release 变体（固定签名、debuggable=false），与正式发版完全同一个包
+      - name: 构建签名 APK
+        run: ./gradlew --no-daemon --stacktrace assembleRelease
 
-      # 输出 debug 包签名证书 SHA-256 到 Step Summary：应与 Release 包
-      # 完全一致（固定校验值），证明固定签名在 debug 构建上同样生效
+      # 输出签名证书 SHA-256 到 Step Summary：这是固定校验值，每次构建应完全一致，
+      # 用户可据此核对更新包来源
       - name: 校验签名指纹
-        if: env.KEYSTORE_PATH != ''
         run: |
           set -euo pipefail
-          APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
+          APK=$(find app/build/outputs/apk/release -name '*.apk' ! -name '*unsigned*' | head -1)
+          test -n "$APK"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
           "$APKSIGNER" verify --print-certs "$APK" > certs.txt
           SHA256=$(grep -oE 'SHA-256 digest: .*' certs.txt | head -1 | cut -d' ' -f3-)
           {
-            echo "### Debug APK 签名指纹（固定校验值）"
+            echo "### 签名指纹（固定校验值）"
             echo '```'
             echo "SHA-256: $SHA256"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: 整理产物
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          APK=$(find app/build/outputs/apk/release -name '*.apk' ! -name '*unsigned*' | head -1)
+          cp "$APK" dist/ZYNotificationHistory-latest.apk
+          ls -lh dist/
+
       - name: 写入构建摘要
         run: |
-          APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
           {
-            echo "### Debug APK"
-            echo "- 产物：\`$APK\`"
-            echo "- 大小：$(du -h "$APK" | cut -f1)"
+            echo "### 签名 APK（debug / 正式版同一个包）"
+            echo "- versionCode：$((7 + BUILD_NUMBER))（= 7 + run_number，单调递增）"
+            echo "- versionName：${VERSION_NAME:-0.0.1}"
+            echo "- 大小：$(du -h dist/ZYNotificationHistory-latest.apk | cut -f1)"
+            echo "- 直链（仅 main push 后可用）："
+            echo "  \`https://github.com/${GITHUB_REPOSITORY}/releases/download/ci-latest/ZYNotificationHistory-latest.apk\`"
           } >> "$GITHUB_STEP_SUMMARY"
-          ls -lh app/build/outputs/apk/debug/
 
-      - name: 上传 Debug APK
+      - name: 上传 APK
         uses: actions/upload-artifact@v7
         with:
-          name: ZYNotificationHistory-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: ZYNotificationHistory-apk
+          path: dist/*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -143,6 +167,22 @@ jobs:
             app/build/test-results/testDebugUnitTest
           if-no-files-found: ignore
           retention-days: 7
+
+      # 主分支每次 push 覆盖更新 ci-latest 预发布：给一个永远不变的直链，
+      # 手机上点开就是 .apk，不用再解 Actions 的 zip，也不会下到错误的包
+      - name: 发布 ci-latest 直链
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view ci-latest > /dev/null 2>&1 || \
+            gh release create ci-latest \
+              --prerelease \
+              --title "CI 最新构建（自动更新）" \
+              --notes "main 分支每次 push 自动更新。附件是签名固定的正式构建，可直接覆盖安装。"
+          gh release upload ci-latest dist/ZYNotificationHistory-latest.apk --clobber
 
   # ----------------------------------------------------------------- Lint
   lint:
@@ -204,9 +244,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # ------------------------------------------- Release（仅 v* 标签触发）
+  # -------------------------------- 正式 Release（仅 v* 标签触发，与上面同一个包）
   release:
-    name: 发布 Release APK
+    name: 发布正式版 APK
     needs: [build, lint]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -239,8 +279,8 @@ jobs:
               "build-tools;${ANDROID_BUILD_TOOLS}" > /dev/null
           fi
 
-      # 从仓库 Secret 还原固定发布 keystore（缺失则直接失败，绝不出随机签名的包，
-      # 否则用户已安装的版本将无法覆盖升级；配置方法见 SIGNING.md）
+      # 与 build job 完全相同的构建配置（同一 signingConfig、同一 versionCode 公式），
+      # 所以正式版包和 CI 包是同一个东西，可以互相覆盖安装
       - name: 还原固定签名 keystore
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -260,15 +300,14 @@ jobs:
             echo "KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: 构建 Release APK
+      - name: 构建签名 APK
         run: ./gradlew --no-daemon --stacktrace assembleRelease
 
-      # 输出签名证书 SHA-256 到 Step Summary：这是固定校验值，
-      # 每次发版应完全一致，用户可据此核对更新包来源
       - name: 校验签名指纹
         run: |
           set -euo pipefail
-          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          APK=$(find app/build/outputs/apk/release -name '*.apk' ! -name '*unsigned*' | head -1)
+          test -n "$APK"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
           "$APKSIGNER" verify --print-certs "$APK" > certs.txt
           SHA256=$(grep -oE 'SHA-256 digest: .*' certs.txt | head -1 | cut -d' ' -f3-)
@@ -281,10 +320,10 @@ jobs:
 
       - name: 重命名 APK（带版本号）
         run: |
+          set -euo pipefail
           mkdir -p dist
-          for f in app/build/outputs/apk/release/*.apk; do
-            mv "$f" "dist/ZYNotificationHistory-${GITHUB_REF_NAME}-release.apk"
-          done
+          APK=$(find app/build/outputs/apk/release -name '*.apk' ! -name '*unsigned*' | head -1)
+          cp "$APK" "dist/ZYNotificationHistory-${GITHUB_REF_NAME}.apk"
           ls -lh dist/
 
       - name: 创建 Release 并附加 APK
