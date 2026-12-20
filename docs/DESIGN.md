@@ -133,10 +133,11 @@
 | 类别 | 令牌 | 值 | 用途 |
 | --- | --- | --- | --- |
 | 间距 | `space_xxs` … `space_3xl` | 2 / 4 / 8 / 12 / 16 / 24 / 32 / 48dp | 页面留白、卡片内边距、元素间隔 |
-| 圆角 | `radius_xs` … `radius_xl` | 4 / 8 / 12 / 16 / 28dp | 标签 8dp、卡片 16dp、FAB 28dp |
+| 圆角 | `radius_xs` … `radius_xl` | 4 / 8 / 12 / 16 / 20 / 28dp | 标签 8dp、正文块 12dp、卡片 20dp、FAB 28dp |
 | 页面 | `screen_margin` | 16dp | 页面左右安全边距 |
 | 列表 | `list_horizontal_inset` / 条目外边距 | 12dp + 4dp | 视觉上仍是 16dp 页边距，同时给卡片留出涟漪与阴影空间 |
-| 图标 | `app_icon_size` / `icon_size_md` | 44dp / 24dp | 应用图标容器、行内图标 |
+| 图标 | `app_icon_size` / `icon_size_md` | 48dp / 24dp | 应用图标容器、行内图标 |
+| 状态 | `status_dot_size` | 6dp | 顶部状态胶囊的实时圆点 |
 | 无障碍 | `min_touch_target` | 48dp | 设置项、按钮最小高度 |
 
 字号全部使用 M3 语义字号，不自造 sp 值：`titleLarge`(22) 页面标题、`titleMedium`(16) 通知标题、
@@ -146,18 +147,20 @@
 
 | 组件 | 规范 |
 | --- | --- |
-| 内容卡片 | `surfaceContainerLow` + 16dp 圆角 + 0 阴影 + 1dp `outlineVariant` 细描边（`Widget.ZYNH.Card`） |
-| 列表项 | 同上，纵向间距 8dp；涟漪由 `selectableItemBackground` 提供 |
+| 内容卡片 | `surfaceContainer` + 20dp 圆角（`radius_card`）+ 0 阴影 + 无描边（M3 Expressive tonal elevation，`Widget.ZYNH.Card`） |
+| 列表项 | 同上，纵向间距 8dp；涟漪由 `selectableItemBackground` 提供；单条卡片不再显示右侧箭头 |
 | 状态标签 | `labelSmall` + 8dp 圆角 + 水平 8dp / 垂直 2dp 内边距，颜色由状态注入 |
-| 顶部栏 | 透明背景、无阴影，标题 `titleLarge`，副标题 `labelMedium`：默认「正在监听 · N 条记录」，筛选/搜索时显示「筛选出 N 条 / 共 M 条」 |
+| 顶部头部 | 自定义大标题 `headlineMedium`（28sp）+ 48dp 设置图标 + 状态胶囊，替代标准 Toolbar，形成页面视觉重心 |
+| 状态胶囊 | `primaryContainer` 胶囊 + 6dp 圆点 + `labelMedium` 文案；未授权时切换 `errorContainer` / `error`，文字同步说明 |
 | 搜索胶囊 | 最小 48dp 高（大字号时随内容增高）+ 24dp 全圆角（`radius_pill`）+ `surfaceContainerHigh`，静息 1dp `outlineVariant` 描边，聚焦 180ms 过渡到 2dp `primary`；前置 18dp 搜索图标，提示文字「关键词」 |
 | 筛选按钮 | 固定 48×48dp 圆形 `MaterialCardView`（`Widget.ZYNH.Card.Filter`）+ 48dp `ImageButton`，1dp `outlineVariant` 描边；默认 `secondaryContainer` / `onSecondaryContainer`，启用排序后改为 `primaryContainer` / `onPrimaryContainer`，描边同步切到 `primary` |
-| 排序卡片 | `PopupWindow` + `Widget.ZYNH.Card.Popup`（`surfaceContainer`、12dp 圆角、8dp 阴影、无描边），每行 48dp，选中项左侧 18dp ✓ + 主色文字 |
+| 排序卡片 | `PopupWindow` + `Widget.ZYNH.Card.Popup`（`surfaceContainerHigh`、16dp 圆角、8dp 阴影、无描边），每行 48dp，选中项左侧 18dp ✓ + 主色文字 |
+| 日期分组 | 仅时间排序出现：`primaryContainer` 胶囊标签（今天 / 昨天 / M月d日）+ 右侧细线，插入在每组第一张卡片之前 |
 | 已启用排序 chip | Assist chip：`secondaryContainer` 底 + `onSecondaryContainer` 文字 + 18dp 关闭图标，整枚可点即恢复「默认」；出现 180ms / 收起 140ms |
-| 详情弹窗 | 自定义 `MaterialAlertDialog`：44dp 应用图标 + 应用名/包名 → 状态标签 + 接收时间 → 标题 → `surfaceContainerLow` 正文块（可滚动、可选中）；按钮固定底部，删除用 error 色 |
-| 空状态 | 88dp 圆形 `secondaryContainer` 底 + 32dp 图标 + 标题/说明/主行动按钮；按场景分为「未授权」「无记录」「搜索无结果」 |
+| 详情弹窗 | 自定义 `MaterialAlertDialog`：48dp 应用图标 + 应用名/包名 → 状态标签 + 接收时间 → 标题 → `surfaceContainerLow` 正文块（可滚动、可选中）；按钮固定底部，删除用 error 色 |
+| 空状态 | 88dp 圆形 `secondaryContainer` 底 + 32dp 图标 + 标题/说明/胶囊形主行动按钮；按场景分为「未授权」「无记录」「搜索无结果」 |
 | 权限提示条 | `error_container` 卡片（无描边），图标 + 标题 + 说明 + 文本按钮，未授权时常驻 |
-| 清空入口 | `ExtendedFloatingActionButton.Secondary`（`secondaryContainer` 底），破坏性操作不作为主色 FAB 争夺注意力 |
+| 清空入口 | `ExtendedFloatingActionButton.Tertiary`（`tertiaryContainer` 底），显隐带 140–180ms 缩放淡入淡出 + 触觉反馈 |
 
 ## 5. 布局与交互改进
 
@@ -174,12 +177,14 @@
 | 搜索 | 无 | 顶部栏 `SearchView`，按应用/标题/正文/包名过滤 | 历史记录量大时的核心诉求 |
 | 搜索（二次改造） | 顶部栏折叠 `SearchView`，逐字符实时过滤 | 顶部常驻胶囊搜索框（48dp 高、24dp 全圆角、`surfaceContainerHigh`），回车 / 键盘搜索键才提交关键词 | 搜索入口常驻可见，一眼可用；输入长关键词时列表不再逐字符重排 |
 | 排序筛选 | 无（固定时间倒序） | 搜索框右侧 48dp 圆形按钮，点击弹出排序卡片：默认 / A-Z / Z-A / 通知时间最早 / 通知时间最晚，选中项左侧显示 ✓ | 记录量大时按应用或时间定位，减少滚动 |
-| 卡片边界 | `surfaceContainerLow` 与页面底色仅差约 4% 明度，无阴影时边界发虚 | 卡片增加 1dp `outlineVariant` 细描边（M3 outlined card），明暗两套主题下都能界定边界 | 提升列表与设置页的版面清晰度，不引入阴影堆叠 |
+| 卡片边界 | `surfaceContainerLow` 与页面底色仅差约 4% 明度，无阴影时边界发虚 | 卡片改为 `surfaceContainer` + 20dp 圆角、无描边，用 M3 Expressive 的 tonal elevation 分层 | 卡片与页面自然分层，同时保持「无重阴影」；设置页与列表页一致 |
 | 搜索聚焦 | 输入框只有静态描边，聚焦与否视觉差异不明显 | 聚焦时描边 180ms 过渡：1dp `outlineVariant` → 2dp `primary`，不改变布局尺寸 | 明确「输入中」状态，避免疑似纯文本 |
 | 排序状态 | 仅筛选按钮变色 + 弹层内 ✓，主界面看不到当前顺序 | 搜索框下方出现可点即清除的 chip「排序：A-Z」 | 状态可发现、可一键恢复，颜色不再是唯一标识 |
 | 空状态 | 搜索无结果时只显示一句话，没有出路 | 搜索无结果 → 「清除搜索」；未授权 → 「去开启」；无记录 → 只说明原因 | 避免死胡同，空状态始终有下一步 |
 | 详情查看 | 一整段拼接文本，正文与元信息混在一起 | 结构化弹窗：来源 → 状态/时间 → 标题 → 正文块，长文可滚动、可选中复制 | 扫读更快，长正文不挤占操作按钮 |
-| 清空入口 | 主色 Extended FAB，破坏性操作视觉权重最高 | `ExtendedFloatingActionButton.Secondary`（容器色），破坏性动作只保留一处红色文字（详情里的「删除」） | 降低误触风险，主色留给真正的核心操作 |
+| 清空入口 | 主色 Extended FAB，破坏性操作视觉权重最高 | `ExtendedFloatingActionButton.Tertiary`（`tertiaryContainer`），缩放淡入淡出 + 触觉反馈；破坏性动作只保留一处红色文字（详情里的「删除」） | 降低误触风险，主色留给真正的核心操作，同时保留 Expressive 的彩色强调 |
+| 顶部信息层级 | 标准 Toolbar（22sp 标题 + 小字副标题），状态只是一行文字 | 28sp 大标题 + 状态胶囊（圆点 + 文案 + 容器色）+ 48dp 设置入口 | 页面重心更明确，监听/未授权状态可一眼识别 |
+| 长列表节奏 | 全部卡片等距排列，跨天时没有任何段落 | 时间排序下插入「今天 / 昨天 / M月d日」日期胶囊分组标题 | 长历史也能快速定位，视觉上形成段落节奏 |
 | 筛选图标 | 三条横线（更像列表） | 漏斗图标 `ic_filter_alt_24` | 与「筛选/排序」语义一致 |
 
 ### 5.1 搜索与排序细则
@@ -197,26 +202,36 @@
 
 ### 5.2 本轮视觉审查依据（UI Pro Max）
 
-本轮改造先跑设计检索，再按「先可访问性、后视觉」的顺序落地。检索结论与取舍如下：
+设计检索命中 **Material 3 Expressive (Mobile)**（style id `material-you-md3-mobile`），其框架兼容列表明确包含 `android-views`。
+本轮按该风格的实现清单落地：
 
-| 检索结论 | 落地 |
+| 检索结论 / 清单项 | 落地 |
 | --- | --- |
-| 风格：Flat Design（低装饰、无重阴影、干净过渡 150–200ms、图标克制） | 不引入渐变/拟物；动效统一 140–180ms；卡片只留 1dp 描边 |
-| 输入要有可交互外观（Input Affordance） | 搜索胶囊静息态就有描边，聚焦态进一步加粗变色 |
-| 当前状态要可见（Active State），颜色不能是唯一标识 | 排序 chip 写出「排序：A-Z」，筛选按钮同步变色与 contentDescription |
-| 空状态要给下一步（Empty States） | 三种空状态分别给出「去开启 / 清除搜索 / 无需操作」 |
-| 破坏性动作要确认，且不应成为最强视觉焦点 | 清空仍二次确认；FAB 降为 Secondary；详情里只有「删除」用 error 色 |
-| 触控区 ≥ 48dp（Android），相邻目标 ≥ 8dp | 搜索框、筛选按钮、清除按钮、chip（`ensureMinTouchTargetSize`）均满足 |
-| 表面可读性 / 描边可见性（明暗两套） | 卡片统一 1dp `outlineVariant`；深色下仍可见，不依赖阴影 |
-| 图标同族、尺寸用令牌 | 全部 Material filled 图标，18 / 24dp 两档；筛选换成语义更准确的漏斗 |
+| Tonal elevation：用容器色阶代替强阴影 | 卡片 `surfaceContainer`、搜索 `surfaceContainerHigh`、浮层 `surfaceContainerHigh` + 8dp 阴影；列表卡片 0 阴影 |
+| 所有主要 CTA 胶囊形（999 / 50%） | 搜索胶囊、筛选圆按钮、排序 chip、空状态行动按钮均为胶囊/圆形；FAB 为胶囊 |
+| 对比形状（Contrasting shapes） | 20dp 大圆角卡片 + 24dp 胶囊搜索 + 48dp 正圆筛选 + 小圆角状态标签，形成形状节奏 |
+| 灵活字号（Flexible typography） | 页面标题升到 `headlineMedium`（28sp），副信息用 `labelMedium`，卡片标题 `titleMedium` |
+| Emphasized easing `cubic-bezier(0.2, 0, 0, 1)` | 搜索聚焦、排序 chip、FAB 显隐统一使用 `PathInterpolator(0.2, 0, 0, 1)`，时长 140–180ms |
+| 状态层（State layer）替代透明度硬编码 | 卡片/按钮/chip 全部用 ripple + 容器色，未使用半透明压暗 |
+| FAB 使用 tertiary 色 | 清空 FAB 改为 `ExtendedFloatingActionButton.Tertiary`，与主色搜索形成对比 |
+| 触觉反馈（Haptics） | 筛选、清除排序、清空 FAB 触发 `CONTEXT_CLICK` |
+| 输入要有可交互外观（Input Affordance） | 搜索胶囊静息态 1dp 描边，聚焦态过渡到 2dp `primary` |
+| 当前状态要可见（Active State），颜色不是唯一标识 | 排序 chip 写出「排序：A-Z」；状态胶囊同时有圆点、容器色与文字 |
+| 空状态要给下一步（Empty States） | 未授权 / 无记录 / 搜索无结果三种场景各给出对应动作 |
+| 破坏性动作要确认，且不应成为最强视觉焦点 | 清空二次确认；FAB 用 tertiary；详情里只有「删除」用 error 色 |
+| 触控区 ≥ 48dp（Android） | 搜索、筛选、清除、chip、FAB、设置入口均满足；相邻目标间距 ≥ 8dp |
+| 明暗两套主题都要验证 | 所有颜色走语义角色；tonal elevation 在浅色/深色下都不依赖阴影 |
+| 图标同族、尺寸用令牌 | 全部 Material filled 图标，18 / 24dp 两档 |
+| 安全区 / 大字号 | 根布局 `fitsSystemWindows`；搜索框 `wrap + minHeight`，标题与卡片文字均为 sp 语义字号 |
 
 **保留项（有意不采纳检索里的通用建议）：**
 
-- **配色**：检索给出通用蓝 `#2563EB`，但本项目属于跨应用统一规范（种子色 `#0B57D0`，与 ZYEmail / RemoteFileManager 同源），
-  换色会破坏产品识别，故只沿用 Flat Design 的「低装饰 + 语义色令牌」原则，不替换色板。
-- **字体**：检索推荐 Inter / Plus Jakarta Sans，但这是 Android 原生应用：系统字体（Roboto / 厂商字体）本身支持
-  Dynamic Type 与多语言，额外打包字体既增加 APK 体积，也会让中文回退到系统字体造成中英混排。故继续使用 M3 语义字号。
-- **阴影**：检索强调扁平，但 M3 允许用容器色表达层级；我们只在浮层（排序卡片）保留 8dp 阴影，列表卡片保持 0 阴影 + 细描边。
+- **配色**：检索给出通用青绿/紫色板，但本项目属于跨应用统一规范（种子色 `#0B57D0`，与 ZYEmail / RemoteFileManager 同源），
+  换色会破坏产品识别；因此只沿用 M3 Expressive 的「tonal elevation + 胶囊形状 + 强调动效」，不替换色板。
+- **字体**：检索推荐 Inter / Plus Jakarta Sans，但这是 Android 原生应用：系统字体本身支持 Dynamic Type 与多语言，
+  额外打包字体既增加 APK 体积，也会让中文回退到系统字体造成中英混排。继续使用 M3 语义字号。
+- **浮动标签输入框**：搜索框是 M3 Search Bar 语义（回车提交），不是表单字段，故不使用浮动标签，保留提示文字 + 聚焦描边。
+- **阴影**：只在排序浮层保留 8dp 阴影，列表/设置卡片依赖容器色分层，保持轻量。
 
 ## 6. 可访问性
 

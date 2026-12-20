@@ -7,10 +7,11 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
@@ -74,6 +75,12 @@ class MainActivity : AppCompatActivity() {
     /** 已启用排序 chip 是否处于显示状态（用于只在状态翻转时播放动画） */
     private var sortChipVisible = false
 
+    /** 清空 FAB 是否处于显示状态（用于缩放/淡入淡出动画） */
+    private var fabVisible = false
+
+    /** M3 Expressive 的 emphasized easing：cubic-bezier(0.2, 0, 0, 1) */
+    private val emphasizedInterpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+
     /** 搜索框描边动画：聚焦时 outline → primary，并把描边从 1dp 动画到 2dp */
     private var searchStrokeAnimator: ValueAnimator? = null
     private var searchStrokeColor = 0
@@ -103,7 +110,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setupToolbar()
+        setupHeader()
         setupSearchBar()
         setupRecyclerView()
         setupPermissionBanner()
@@ -125,25 +132,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        // 活动销毁时取消描边动画，避免动画回调持有已销毁的视图
+        // 活动销毁时取消进行中的动效，避免动画回调持有已销毁的视图
         searchStrokeAnimator?.cancel()
         searchStrokeAnimator = null
+        binding.chipSort.animate().cancel()
+        binding.fabClearAll.animate().cancel()
         super.onDestroy()
     }
 
     // ---------------------------------------------------------------- 初始化
 
-    private fun setupToolbar() {
-        binding.toolbar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.action_settings -> {
-                    openSettings()
-                    true
-                }
-
-                else -> false
-            }
-        }
+    private fun setupHeader() {
+        binding.btnSettings.setOnClickListener { openSettings() }
     }
 
     /**
@@ -190,10 +190,16 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnClearSearch.setOnClickListener { clearSearch() }
 
-        binding.btnFilter.setOnClickListener { toggleFilterPopup() }
+        binding.btnFilter.setOnClickListener {
+            binding.btnFilter.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            toggleFilterPopup()
+        }
 
         // chip 本身就是「清除排序」动作：整枚可点，避免只靠关闭小图标（触控区过小）
-        binding.chipSort.setOnClickListener { viewModel.onSortChange(SortMode.DEFAULT) }
+        binding.chipSort.setOnClickListener {
+            binding.chipSort.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            viewModel.onSortChange(SortMode.DEFAULT)
+        }
     }
 
     private fun setupRecyclerView() {
@@ -216,6 +222,20 @@ class MainActivity : AppCompatActivity() {
             0,
             ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
         ) {
+            override fun getMovementFlags(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder
+            ): Int {
+                // 日期标题不是可删除内容，禁用侧滑，避免划出空白行
+                val position = viewHolder.bindingAdapterPosition
+                if (position != RecyclerView.NO_POSITION &&
+                    adapter.currentList.getOrNull(position) is DisplayItem.DateHeader
+                ) {
+                    return makeMovementFlags(0, 0)
+                }
+                return super.getMovementFlags(recyclerView, viewHolder)
+            }
+
             override fun onMove(
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder,
@@ -244,7 +264,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupFab() {
-        binding.fabClearAll.setOnClickListener { showClearAllDialog() }
+        binding.fabClearAll.setOnClickListener {
+            binding.fabClearAll.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            showClearAllDialog()
+        }
     }
 
     /**
@@ -315,21 +338,80 @@ class MainActivity : AppCompatActivity() {
         }
         renderFilterButton(state.sort)
         renderSortChip(state.sort)
+        renderStatus(state)
 
         binding.recyclerView.isVisible = state.hasRecords
         binding.emptyState.isVisible = !state.hasRecords
-        binding.fabClearAll.isVisible = state.totalCount > 0
+        renderFab(state.totalCount > 0)
 
-        binding.toolbar.subtitle = when {
-            !permissionGranted -> getString(R.string.main_subtitle_idle)
+        if (!state.hasRecords) {
+            renderEmptyState(state)
+        }
+    }
+
+    /**
+     * 顶部状态胶囊：把「监听中 / 未授权」做成可一眼识别的色块状态，
+     * 筛选时同时显示「筛选出 N 条 / 共 M 条」——颜色与文字同时表达状态。
+     */
+    private fun renderStatus(state: MainUiState) {
+        val granted = permissionGranted
+        val containerAttr = if (granted) {
+            com.google.android.material.R.attr.colorPrimaryContainer
+        } else {
+            com.google.android.material.R.attr.colorErrorContainer
+        }
+        val onContainerAttr = if (granted) {
+            com.google.android.material.R.attr.colorOnPrimaryContainer
+        } else {
+            com.google.android.material.R.attr.colorOnErrorContainer
+        }
+        val dotAttr = if (granted) {
+            com.google.android.material.R.attr.colorPrimary
+        } else {
+            com.google.android.material.R.attr.colorError
+        }
+
+        binding.tvStatus.text = when {
+            !granted -> getString(R.string.main_subtitle_idle)
             state.isSearching || state.sort != SortMode.DEFAULT ->
                 getString(R.string.main_subtitle_filtered, state.records.size, state.totalCount)
 
             else -> getString(R.string.main_subtitle_recording, state.totalCount)
         }
+        binding.tvStatus.setTextColor(MaterialColors.getColor(binding.tvStatus, onContainerAttr))
+        binding.statusPill.backgroundTintList =
+            ColorStateList.valueOf(MaterialColors.getColor(binding.statusPill, containerAttr))
+        binding.statusDot.backgroundTintList =
+            ColorStateList.valueOf(MaterialColors.getColor(binding.statusDot, dotAttr))
+    }
 
-        if (!state.hasRecords) {
-            renderEmptyState(state)
+    /** 清空 FAB 的显隐：缩放 + 淡入淡出，避免列表底部突然出现/消失一个按钮 */
+    private fun renderFab(visible: Boolean) {
+        if (visible == fabVisible) return
+        fabVisible = visible
+        binding.fabClearAll.animate().cancel()
+
+        if (visible) {
+            binding.fabClearAll.alpha = 0f
+            binding.fabClearAll.scaleX = 0.8f
+            binding.fabClearAll.scaleY = 0.8f
+            binding.fabClearAll.isVisible = true
+            binding.fabClearAll.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(180L)
+                .setInterpolator(emphasizedInterpolator)
+                .start()
+        } else {
+            binding.fabClearAll.animate()
+                .alpha(0f)
+                .scaleX(0.8f)
+                .scaleY(0.8f)
+                .setDuration(140L)
+                .setInterpolator(emphasizedInterpolator)
+                .withEndAction { binding.fabClearAll.isVisible = false }
+                .start()
         }
     }
 
@@ -413,13 +495,14 @@ class MainActivity : AppCompatActivity() {
                 .alpha(1f)
                 .translationY(0f)
                 .setDuration(SORT_CHIP_SHOW_MS)
-                .setInterpolator(DecelerateInterpolator())
+                .setInterpolator(emphasizedInterpolator)
                 .start()
         } else {
             binding.chipSort.animate()
                 .alpha(0f)
                 .translationY(-dp(6).toFloat())
                 .setDuration(SORT_CHIP_HIDE_MS)
+                .setInterpolator(emphasizedInterpolator)
                 .withEndAction { binding.chipSort.isVisible = false }
                 .start()
         }
@@ -523,7 +606,7 @@ class MainActivity : AppCompatActivity() {
         searchStrokeAnimator?.cancel()
         searchStrokeAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = SEARCH_FOCUS_ANIM_MS
-            interpolator = DecelerateInterpolator()
+            interpolator = emphasizedInterpolator
             addUpdateListener { animator ->
                 val fraction = animator.animatedFraction
                 val color = evaluator.evaluate(fraction, startColor, targetColor) as Int

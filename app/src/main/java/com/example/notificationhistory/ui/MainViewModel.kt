@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.notificationhistory.data.NotificationEntity
 import com.example.notificationhistory.data.NotificationRepository
 import com.example.notificationhistory.util.AppPreferences
+import com.example.notificationhistory.util.TimeUtil
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -67,7 +68,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val filtered = filter(records, query)
             MainUiState(
                 records = filtered,
-                displayItems = sortItems(DisplayItem.from(filtered), sort),
+                displayItems = withDateSections(sortItems(DisplayItem.from(filtered), sort), sort),
                 totalCount = records.size,
                 ongoingCount = records.count { it.isOngoing && !it.isDeleted },
                 query = query,
@@ -160,6 +161,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             SortMode.NAME_ASC -> items.sortedWith(byAppName(ascending = true))
             SortMode.NAME_DESC -> items.sortedWith(byAppName(ascending = false))
         }
+
+    /**
+     * 在时间排序下插入日期分组标题。
+     *
+     * 只在「默认 / 时间最早 / 时间最晚」时插入：按应用名排序时日期不再连续，
+     * 强行分组反而会误导。标题由展示项的代表时间（堆叠取最新一条）计算。
+     */
+    private fun withDateSections(items: List<DisplayItem>, sort: SortMode): List<DisplayItem> {
+        if (sort == SortMode.NAME_ASC || sort == SortMode.NAME_DESC) return items
+        if (items.isEmpty()) return items
+
+        val result = ArrayList<DisplayItem>(items.size + 8)
+        var currentKey: String? = null
+        for (item in items) {
+            val key = TimeUtil.dayKey(item.latestTimestamp)
+            if (key != currentKey) {
+                result += DisplayItem.DateHeader(
+                    dayKey = key,
+                    label = TimeUtil.formatDaySection(item.latestTimestamp)
+                )
+                currentKey = key
+            }
+            result += item
+        }
+        return result
+    }
 
     /**
      * 应用名比较器：Collator 做语言敏感比较（中文按拼音、英文忽略大小写），

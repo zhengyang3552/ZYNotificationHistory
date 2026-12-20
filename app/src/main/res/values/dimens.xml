@@ -22,6 +22,7 @@
     <dimen name="radius_sm">8dp</dimen>
     <dimen name="radius_md">12dp</dimen>
     <dimen name="radius_lg">16dp</dimen>
+    <dimen name="radius_card">20dp</dimen>
     <dimen name="radius_xl">28dp</dimen>
     <!-- 胶囊形：圆角取高度的一半，搜索框与圆形筛选项共用 -->
     <dimen name="radius_pill">24dp</dimen>
@@ -35,7 +36,7 @@
     <!-- 组件尺寸 -->
     <dimen name="icon_size_sm">18dp</dimen>
     <dimen name="icon_size_md">24dp</dimen>
-    <dimen name="app_icon_size">44dp</dimen>
+    <dimen name="app_icon_size">48dp</dimen>
     <dimen name="app_icon_padding">6dp</dimen>
     <dimen name="empty_state_icon_size">32dp</dimen>
     <dimen name="empty_state_icon_container">88dp</dimen>
@@ -50,6 +51,8 @@
     <dimen name="popup_elevation">8dp</dimen>
     <!-- 输入框聚焦描边：静息 1dp outline → 聚焦 2dp primary -->
     <dimen name="stroke_focus">2dp</dimen>
+    <!-- 顶部状态胶囊里的小圆点 -->
+    <dimen name="status_dot_size">6dp</dimen>
 
     <!-- 触控区最小尺寸（无障碍） -->
     <dimen name="min_touch_target">48dp</dimen>

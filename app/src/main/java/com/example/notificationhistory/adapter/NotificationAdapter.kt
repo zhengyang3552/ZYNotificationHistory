@@ -71,21 +71,28 @@ class NotificationAdapter(
     }
 
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
+        is DisplayItem.DateHeader -> TYPE_HEADER
         is DisplayItem.Stack -> TYPE_STACK
         else -> TYPE_SINGLE
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
-        return if (viewType == TYPE_STACK) {
-            StackViewHolder(inflater.inflate(R.layout.item_notification_stack, parent, false))
-        } else {
-            SingleViewHolder(inflater.inflate(R.layout.item_notification, parent, false))
+        return when (viewType) {
+            TYPE_HEADER ->
+                DateHeaderViewHolder(inflater.inflate(R.layout.item_date_header, parent, false))
+
+            TYPE_STACK ->
+                StackViewHolder(inflater.inflate(R.layout.item_notification_stack, parent, false))
+
+            else ->
+                SingleViewHolder(inflater.inflate(R.layout.item_notification, parent, false))
         }
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = getItem(position)) {
+            is DisplayItem.DateHeader -> (holder as DateHeaderViewHolder).bind(item)
             is DisplayItem.Stack -> (holder as StackViewHolder).bind(item, options)
             is DisplayItem.Single -> (holder as SingleViewHolder).bind(item.record, options)
         }
@@ -98,11 +105,23 @@ class NotificationAdapter(
     ) {
         if (payloads.contains(PAYLOAD_TIME)) {
             when (val item = getItem(position)) {
+                is DisplayItem.DateHeader -> Unit
                 is DisplayItem.Stack -> (holder as StackViewHolder).bindTime(item, options)
                 is DisplayItem.Single -> (holder as SingleViewHolder).bindTime(item.record, options)
             }
         } else {
             super.onBindViewHolder(holder, position, payloads)
+        }
+    }
+
+    // ---------------------------------------------------------------- 日期分组
+
+    /** 日期分组标题：把长列表切成「今天 / 昨天 / M月d日」的段落 */
+    class DateHeaderViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val tvLabel: TextView = itemView.findViewById(R.id.tv_date_label)
+
+        fun bind(header: DisplayItem.DateHeader) {
+            tvLabel.text = header.label
         }
     }
 
@@ -410,6 +429,7 @@ class NotificationAdapter(
 
         private const val TYPE_SINGLE = 0
         private const val TYPE_STACK = 1
+        private const val TYPE_HEADER = 2
     }
 
     object DiffCallback : DiffUtil.ItemCallback<DisplayItem>() {

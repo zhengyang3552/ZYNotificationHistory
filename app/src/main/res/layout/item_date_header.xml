@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  日期分组标题（只在时间排序下出现）
+  胶囊标签 + 细分隔线：给长列表一个明确的段落起点，同时保持 M3 Expressive 的圆角语言。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/space_xs"
+    android:paddingTop="@dimen/space_lg"
+    android:paddingEnd="@dimen/space_xs"
+    android:paddingBottom="@dimen/space_sm">
+
+    <TextView
+        android:id="@+id/tv_date_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_date_pill"
+        android:maxLines="1"
+        android:paddingStart="@dimen/space_md"
+        android:paddingTop="@dimen/space_xxs"
+        android:paddingEnd="@dimen/space_md"
+        android:paddingBottom="@dimen/space_xxs"
+        android:textAppearance="?attr/textAppearanceLabelMedium"
+        android:textColor="?attr/colorOnPrimaryContainer"
+        android:textStyle="bold" />
+
+    <View
+        android:layout_width="0dp"
+        android:layout_height="@dimen/divider_thickness"
+        android:layout_marginStart="@dimen/space_md"
+        android:layout_weight="1"
+        android:background="?attr/colorOutlineVariant" />
+</LinearLayout>

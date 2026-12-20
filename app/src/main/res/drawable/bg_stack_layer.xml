@@ -8,6 +8,6 @@
     android:shape="rectangle">
     <solid android:color="?attr/colorSurfaceContainerHigh" />
     <corners
-        android:topLeftRadius="@dimen/radius_md"
-        android:topRightRadius="@dimen/radius_md" />
+        android:topLeftRadius="@dimen/radius_lg"
+        android:topRightRadius="@dimen/radius_lg" />
 </shape>

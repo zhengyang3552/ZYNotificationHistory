@@ -27,6 +27,43 @@ object TimeUtil {
     private val dateTimeSecondsFormat by lazy { SimpleDateFormat(PATTERN_DATE_TIME_SECONDS, Locale.getDefault()) }
     private val timeFormat by lazy { SimpleDateFormat(PATTERN_TIME, Locale.getDefault()) }
     private val dateFormat by lazy { SimpleDateFormat(PATTERN_DATE, Locale.getDefault()) }
+    private val monthDayFormat by lazy { SimpleDateFormat("M月d日", Locale.getDefault()) }
+    private val yearMonthDayFormat by lazy { SimpleDateFormat("yyyy年M月d日", Locale.getDefault()) }
+
+    // 日期分组键在 ViewModel 里会对每条记录调用一次，复用 Calendar 避免长列表产生大量临时对象
+    private val dayKeyCalendar = Calendar.getInstance()
+
+    /** 日期分组键：同一天返回同一个 key（跨年也不会混淆） */
+    fun dayKey(timestamp: Long): String = runCatching {
+        dayKeyCalendar.timeInMillis = timestamp
+        "${dayKeyCalendar.get(Calendar.YEAR)}-${dayKeyCalendar.get(Calendar.DAY_OF_YEAR)}"
+    }.getOrElse { "unknown" }
+
+    /**
+     * 日期分组标题：今天 / 昨天 / M月d日（跨年时补年份）。
+     * 与相对时间一样，这里也做了异常兜底，避免格式化失败影响列表绑定。
+     */
+    fun formatDaySection(
+        timestamp: Long,
+        now: Long = System.currentTimeMillis()
+    ): String = runCatching {
+        val target = Calendar.getInstance().apply { timeInMillis = timestamp }
+        val today = Calendar.getInstance().apply { timeInMillis = now }
+        val yesterday = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+
+        when {
+            isSameDay(target, today) -> "今天"
+            isSameDay(target, yesterday) -> "昨天"
+            target.get(Calendar.YEAR) == today.get(Calendar.YEAR) ->
+                monthDayFormat.format(Date(timestamp))
+
+            else -> yearMonthDayFormat.format(Date(timestamp))
+        }
+    }.getOrElse { "--" }
+
+    private fun isSameDay(a: Calendar, b: Calendar): Boolean =
+        a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
+            a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
 
     fun formatAbsolute(timestamp: Long): String = format(timestamp, PATTERN_DATE_TIME)
 

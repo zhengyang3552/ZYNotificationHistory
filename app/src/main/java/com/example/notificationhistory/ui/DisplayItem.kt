@@ -21,6 +21,20 @@ sealed class DisplayItem {
     /** 按应用名排序用的键：应用名缺失时退化为包名 */
     abstract val sortAppName: String
 
+    /**
+     * 日期分组标题。
+     * 不是数据库记录，只由 ViewModel 在时间排序下插入，
+     * 让长列表有「今天 / 昨天 / M月d日」的段落节奏。
+     */
+    data class DateHeader(
+        val dayKey: String,
+        val label: String
+    ) : DisplayItem() {
+        override val key: String = "header-$dayKey"
+        override val latestTimestamp: Long = 0L
+        override val sortAppName: String = ""
+    }
+
     /** 独立卡片：单条普通通知或常驻通知 */
     data class Single(val record: NotificationEntity) : DisplayItem() {
         override val key: String = "single-${record.id}"

@@ -7,7 +7,6 @@
 -->
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/notification_item_root"
     style="@style/Widget.ZYNH.Card.ListItem"
     android:layout_width="match_parent"
@@ -115,18 +114,6 @@
                 style="@style/Widget.ZYNH.Tag"
                 android:background="@drawable/tag_background"
                 android:textColor="?attr/colorOnSecondaryContainer" />
-
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <ImageView
-                android:layout_width="@dimen/icon_size_sm"
-                android:layout_height="@dimen/icon_size_sm"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_chevron_right_24"
-                app:tint="?attr/colorOutline" />
         </LinearLayout>
     </LinearLayout>
 
