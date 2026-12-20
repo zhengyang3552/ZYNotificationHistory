@@ -55,20 +55,15 @@
         <item name="strokeWidth">0dp</item>
     </style>
 
-    <!-- 圆形筛选按钮：48dp 触控区，容器色由代码按「是否启用筛选」切换 -->
-    <style name="Widget.ZYNH.Button.Filter" parent="Widget.Material3.Button.IconButton">
-        <item name="android:layout_width">@dimen/filter_button_size</item>
-        <item name="android:layout_height">@dimen/filter_button_size</item>
-        <item name="android:minWidth">@dimen/filter_button_size</item>
-        <item name="android:minHeight">@dimen/filter_button_size</item>
-        <item name="android:padding">0dp</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-        <item name="iconPadding">0dp</item>
-        <item name="iconGravity">textStart</item>
-        <item name="cornerRadius">@dimen/radius_pill</item>
-        <item name="backgroundTint">?attr/colorSecondaryContainer</item>
-        <item name="iconTint">?attr/colorOnSecondaryContainer</item>
+    <!-- 圆形筛选按钮：固定 48×48 + 24dp 圆角，保证在任何字体缩放/主题下都是正圆。
+         背景与描边由代码按「是否启用筛选」切换，圆形容器与搜索胶囊共用同一套语义色 -->
+    <style name="Widget.ZYNH.Card.Filter" parent="Widget.ZYNH.Card">
+        <item name="cardBackgroundColor">?attr/colorSecondaryContainer</item>
+        <item name="cardCornerRadius">@dimen/radius_pill</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">@dimen/divider_thickness</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
+        <item name="rippleColor">@android:color/transparent</item>
     </style>
 
     <!-- 状态标签：语义色由代码按状态注入，这里只固定排版与形状 -->

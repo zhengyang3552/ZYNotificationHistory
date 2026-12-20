@@ -151,7 +151,7 @@
 | 状态标签 | `labelSmall` + 8dp 圆角 + 水平 8dp / 垂直 2dp 内边距，颜色由状态注入 |
 | 顶部栏 | 透明背景、无阴影，标题 `titleLarge`，副标题 `labelMedium`：默认「正在监听 · N 条记录」，筛选/搜索时显示「筛选出 N 条 / 共 M 条」 |
 | 搜索胶囊 | 最小 48dp 高（大字号时随内容增高）+ 24dp 全圆角（`radius_pill`）+ `surfaceContainerHigh`，静息 1dp `outlineVariant` 描边，聚焦 180ms 过渡到 2dp `primary`；前置 18dp 搜索图标，提示文字「关键词」 |
-| 筛选按钮 | 48dp 圆形 `MaterialButton`（`Widget.ZYNH.Button.Filter`），默认 `secondaryContainer` / `onSecondaryContainer`，启用排序后改为 `primaryContainer` / `onPrimaryContainer` |
+| 筛选按钮 | 固定 48×48dp 圆形 `MaterialCardView`（`Widget.ZYNH.Card.Filter`）+ 48dp `ImageButton`，1dp `outlineVariant` 描边；默认 `secondaryContainer` / `onSecondaryContainer`，启用排序后改为 `primaryContainer` / `onPrimaryContainer`，描边同步切到 `primary` |
 | 排序卡片 | `PopupWindow` + `Widget.ZYNH.Card.Popup`（`surfaceContainer`、12dp 圆角、8dp 阴影、无描边），每行 48dp，选中项左侧 18dp ✓ + 主色文字 |
 | 已启用排序 chip | Assist chip：`secondaryContainer` 底 + `onSecondaryContainer` 文字 + 18dp 关闭图标，整枚可点即恢复「默认」；出现 180ms / 收起 140ms |
 | 详情弹窗 | 自定义 `MaterialAlertDialog`：44dp 应用图标 + 应用名/包名 → 状态标签 + 接收时间 → 标题 → `surfaceContainerLow` 正文块（可滚动、可选中）；按钮固定底部，删除用 error 色 |

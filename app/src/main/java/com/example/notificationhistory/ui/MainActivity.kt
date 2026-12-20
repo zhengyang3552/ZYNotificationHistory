@@ -365,10 +365,20 @@ class MainActivity : AppCompatActivity() {
             com.google.android.material.R.attr.colorOnSecondaryContainer
         }
 
-        binding.btnFilter.backgroundTintList =
-            ColorStateList.valueOf(MaterialColors.getColor(binding.btnFilter, backgroundAttr))
-        binding.btnFilter.iconTint =
-            ColorStateList.valueOf(MaterialColors.getColor(binding.btnFilter, foregroundAttr))
+        val background = MaterialColors.getColor(binding.btnFilter, backgroundAttr)
+        val foreground = MaterialColors.getColor(binding.btnFilter, foregroundAttr)
+        val stroke = MaterialColors.getColor(
+            binding.btnFilter,
+            if (active) {
+                com.google.android.material.R.attr.colorPrimary
+            } else {
+                com.google.android.material.R.attr.colorOutlineVariant
+            }
+        )
+
+        binding.cardFilter.setCardBackgroundColor(background)
+        binding.cardFilter.setStrokeColor(stroke)
+        binding.btnFilter.imageTintList = ColorStateList.valueOf(foreground)
         binding.btnFilter.contentDescription = if (active) {
             getString(R.string.filter_action_active, getString(sort.labelRes))
         } else {

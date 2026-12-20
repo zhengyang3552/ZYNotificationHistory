@@ -99,13 +99,24 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_filter"
-                style="@style/Widget.ZYNH.Button.Filter"
-                android:layout_marginStart="@dimen/space_sm"
-                android:contentDescription="@string/filter_action"
-                app:icon="@drawable/ic_filter_alt_24"
-                app:iconSize="@dimen/icon_size_md" />
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_filter"
+                style="@style/Widget.ZYNH.Card.Filter"
+                android:layout_width="@dimen/filter_button_size"
+                android:layout_height="@dimen/filter_button_size"
+                android:layout_marginStart="@dimen/space_sm">
+
+                <ImageButton
+                    android:id="@+id/btn_filter"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/filter_action"
+                    android:padding="@dimen/space_md"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_filter_alt_24"
+                    app:tint="?attr/colorOnSecondaryContainer" />
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
         <!--
