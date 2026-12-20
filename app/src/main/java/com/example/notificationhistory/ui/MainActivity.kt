@@ -3,12 +3,16 @@ package com.example.notificationhistory.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SearchView
 import androidx.core.view.isVisible
+import androidx.core.widget.doOnTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -23,6 +27,7 @@ import com.example.notificationhistory.databinding.ActivityMainBinding
 import com.example.notificationhistory.util.AppPreferences
 import com.example.notificationhistory.util.NotificationAccess
 import com.example.notificationhistory.util.TimeUtil
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.delay
@@ -32,9 +37,12 @@ import kotlinx.coroutines.launch
  * 主界面：通知历史列表。
  *
  * 改造要点：
- * - 数据通过 ViewModel 的 StateFlow 驱动，旋转屏幕/切换主题后列表与搜索词不丢；
+ * - 数据通过 ViewModel 的 StateFlow 驱动，旋转屏幕/切换主题后列表、搜索词与排序方式不丢；
  * - 列表改用 RecyclerView 独立滚动（改造前把 RecyclerView 放进 NestedScrollView 并设
  *   wrap_content，会一次性布局全部条目，条目多时明显卡顿且失去复用）;
+ * - 顶部常驻胶囊搜索框：回车才提交过滤，避免边输入边重排列表；
+ * - 搜索框右侧圆形筛选按钮：弹出排序小卡片（默认 / A-Z / Z-A / 时间最早 / 时间最晚），
+ *   选中项左侧显示 ✓；
  * - 支持搜索、单条删除（侧滑 + 长按菜单，均可撤销）、详情查看与复制；
  * - 返回键不再被权限状态劫持（原实现在未授权时拦截返回键，用户无法退出应用）。
  */
@@ -44,9 +52,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: NotificationAdapter
     private val viewModel: MainViewModel by viewModels()
 
-    private var searchView: SearchView? = null
     private var latestState = MainUiState()
     private var permissionGranted = false
+
+    /** 排序浮层（内容只构建一次，重复点击按钮只做显示 / 收起） */
+    private var filterPopup: FilterPopup? = null
+
+    /** 已渲染的排序方式：数据库 Flow 高频刷新时避免重复设置按钮配色 */
+    private var renderedSort: SortMode? = null
+
+    /** 已渲染的搜索词：搜索词变化时把列表重新滚到顶部 */
+    private var renderedQuery = ""
 
     /**
      * 显示配置缓存：onResume 读一次 SharedPreferences 后，
@@ -67,6 +83,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setupToolbar()
+        setupSearchBar()
         setupRecyclerView()
         setupPermissionBanner()
         setupFab()
@@ -99,24 +116,42 @@ class MainActivity : AppCompatActivity() {
                 else -> false
             }
         }
+    }
 
-        val item = binding.toolbar.menu.findItem(R.id.action_search)
-        val view = item?.actionView as? SearchView ?: return
-        searchView = view
-        view.queryHint = getString(R.string.search_hint)
-        view.maxWidth = resources.displayMetrics.widthPixels
-        view.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                viewModel.onQueryChange(query.orEmpty())
-                view.clearFocus()
-                return true
-            }
+    /**
+     * 搜索行：胶囊输入框 + 圆形筛选按钮。
+     *
+     * 只在「回车 / 键盘搜索键」时提交关键词，输入过程中不过滤：
+     * 历史记录量大时，逐字符过滤会让列表持续重排、打断输入。
+     */
+    private fun setupSearchBar() {
+        binding.searchBar.setOnClickListener {
+            binding.etSearch.requestFocus()
+            showKeyboard()
+        }
 
-            override fun onQueryTextChange(newText: String?): Boolean {
-                viewModel.onQueryChange(newText.orEmpty())
-                return true
+        binding.etSearch.doOnTextChanged { text, _, _, _ ->
+            binding.btnClearSearch.isVisible = !text.isNullOrEmpty()
+        }
+
+        binding.etSearch.setOnEditorActionListener { _, actionId, event ->
+            val hardwareEnter = event != null &&
+                event.action == KeyEvent.ACTION_DOWN &&
+                event.keyCode == KeyEvent.KEYCODE_ENTER
+            if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE ||
+                hardwareEnter
+            ) {
+                submitSearch()
+                true
+            } else {
+                false
             }
-        })
+        }
+
+        binding.btnClearSearch.setOnClickListener { clearSearch() }
+
+        binding.btnFilter.setOnClickListener { toggleFilterPopup() }
     }
 
     private fun setupRecyclerView() {
@@ -188,10 +223,20 @@ class MainActivity : AppCompatActivity() {
     private fun setupBackHandling() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val view = searchView
-                if (view != null && !view.isIconified) {
-                    view.isIconified = true
-                    viewModel.clearQuery()
+                // 顺序：收起排序浮层 → 清空搜索 → 交给系统退出
+                if (filterPopup?.isShowing() == true) {
+                    filterPopup?.dismiss()
+                    return
+                }
+                if (binding.etSearch.text?.isNotEmpty() == true ||
+                    latestState.query.isNotEmpty()
+                ) {
+                    clearSearch()
+                    return
+                }
+                if (binding.etSearch.hasFocus()) {
+                    binding.etSearch.clearFocus()
+                    hideKeyboard()
                     return
                 }
                 // 交还给系统处理，保持正常的退出行为
@@ -215,7 +260,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render(state: MainUiState) {
-        adapter.submitList(state.displayItems)
+        // 换关键词或换排序后列表内容整体变化，重新从顶部开始展示
+        val resetScroll = (renderedSort != null && renderedSort != state.sort) ||
+            renderedQuery != state.query
+        renderedQuery = state.query
+
+        adapter.submitList(state.displayItems) {
+            if (resetScroll) binding.recyclerView.scrollToPosition(0)
+        }
+        renderFilterButton(state.sort)
 
         binding.recyclerView.isVisible = state.hasRecords
         binding.emptyState.isVisible = !state.hasRecords
@@ -249,6 +302,85 @@ class MainActivity : AppCompatActivity() {
         showPackageName = AppPreferences.showPackageName(this),
         timeFormat = AppPreferences.timeFormat(this)
     )
+
+    /**
+     * 筛选按钮状态：
+     * - 默认排序 → secondaryContainer（中性，表示未筛选）；
+     * - 其他排序 → primaryContainer（强调，提示列表顺序已被改变）。
+     * 只在排序真正变化时重设，数据库 Flow 刷新不会重复分配 ColorStateList。
+     */
+    private fun renderFilterButton(sort: SortMode) {
+        if (renderedSort == sort) return
+        renderedSort = sort
+
+        val active = sort != SortMode.DEFAULT
+        val backgroundAttr = if (active) {
+            com.google.android.material.R.attr.colorPrimaryContainer
+        } else {
+            com.google.android.material.R.attr.colorSecondaryContainer
+        }
+        val foregroundAttr = if (active) {
+            com.google.android.material.R.attr.colorOnPrimaryContainer
+        } else {
+            com.google.android.material.R.attr.colorOnSecondaryContainer
+        }
+
+        binding.btnFilter.backgroundTintList =
+            ColorStateList.valueOf(MaterialColors.getColor(binding.btnFilter, backgroundAttr))
+        binding.btnFilter.iconTint =
+            ColorStateList.valueOf(MaterialColors.getColor(binding.btnFilter, foregroundAttr))
+        binding.btnFilter.contentDescription = if (active) {
+            getString(R.string.filter_action_active, getString(sort.labelRes))
+        } else {
+            getString(R.string.filter_action)
+        }
+    }
+
+    // ---------------------------------------------------------------- 搜索与筛选
+
+    /** 回车 / 键盘搜索键提交关键词；输入框留在原位，方便继续修改 */
+    private fun submitSearch() {
+        val query = binding.etSearch.text?.toString().orEmpty().trim()
+        binding.etSearch.clearFocus()
+        hideKeyboard()
+        // 空关键词且此前也没有过滤条件时，不必触发一次空的状态更新
+        if (query.isEmpty() && latestState.query.isEmpty()) return
+        viewModel.onQueryChange(query)
+    }
+
+    /** 清空输入框与已提交的关键词，恢复完整列表 */
+    private fun clearSearch() {
+        binding.etSearch.text?.clear()
+        binding.etSearch.clearFocus()
+        hideKeyboard()
+        viewModel.clearQuery()
+    }
+
+    private fun toggleFilterPopup() {
+        val popup = filterPopup ?: FilterPopup(this) { sort -> viewModel.onSortChange(sort) }
+            .also { filterPopup = it }
+
+        if (popup.isShowing()) {
+            popup.dismiss()
+            return
+        }
+        // 弹出卡片前收起键盘，避免浮层被输入法顶起
+        binding.etSearch.clearFocus()
+        hideKeyboard()
+        popup.show(binding.btnFilter, latestState.sort)
+    }
+
+    private fun showKeyboard() {
+        val manager = getSystemService(InputMethodManager::class.java) ?: return
+        binding.etSearch.post {
+            manager.showSoftInput(binding.etSearch, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun hideKeyboard() {
+        val manager = getSystemService(InputMethodManager::class.java) ?: return
+        manager.hideSoftInputFromWindow(binding.etSearch.windowToken, 0)
+    }
 
     // ---------------------------------------------------------------- 交互
 

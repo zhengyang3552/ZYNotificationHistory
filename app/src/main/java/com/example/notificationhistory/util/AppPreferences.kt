@@ -22,6 +22,7 @@ object AppPreferences {
     private const val KEY_TIME_FORMAT = "default_time_format"
     private const val KEY_SHOW_PACKAGE = "show_package_name"
     private const val KEY_RETENTION = "retention_limit"
+    private const val KEY_SORT_MODE = "sort_mode"
 
     enum class ThemeMode(val value: String) {
         SYSTEM("system"),
@@ -101,5 +102,16 @@ object AppPreferences {
 
     fun setRetentionLimit(context: Context, limit: Int) {
         runCatching { prefs(context).edit().putInt(KEY_RETENTION, limit.coerceAtLeast(0)).apply() }
+    }
+
+    /**
+     * 列表排序方式的原始值。
+     * 这里只负责存储，枚举解析交给 UI 层（ui.SortMode），避免工具层反向依赖界面层。
+     */
+    fun sortMode(context: Context): String? =
+        runCatching { prefs(context).getString(KEY_SORT_MODE, null) }.getOrNull()
+
+    fun setSortMode(context: Context, value: String) {
+        runCatching { prefs(context).edit().putString(KEY_SORT_MODE, value).apply() }
     }
 }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  筛选（排序）浮层内容：一张小卡片，内部按 SortMode 顺序动态填充选项行
+  （见 ui/FilterPopup.kt）。外层留出 2dp 内边距，避免阴影被 PopupWindow 裁掉。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:padding="@dimen/space_xxs">
+
+    <com.google.android.material.card.MaterialCardView
+        style="@style/Widget.ZYNH.Card.Popup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:id="@+id/filter_options"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="@dimen/space_sm"
+            android:paddingBottom="@dimen/space_sm" />
+    </com.google.android.material.card.MaterialCardView>
+</FrameLayout>

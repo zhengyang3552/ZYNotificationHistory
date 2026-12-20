@@ -23,6 +23,8 @@
     <dimen name="radius_md">12dp</dimen>
     <dimen name="radius_lg">16dp</dimen>
     <dimen name="radius_xl">28dp</dimen>
+    <!-- 胶囊形：圆角取高度的一半，搜索框与圆形筛选项共用 -->
+    <dimen name="radius_pill">24dp</dimen>
 
     <!-- 页面与列表 -->
     <dimen name="screen_margin">16dp</dimen>
@@ -40,6 +42,12 @@
     <dimen name="tag_padding_horizontal">8dp</dimen>
     <dimen name="tag_padding_vertical">2dp</dimen>
     <dimen name="divider_thickness">1dp</dimen>
+
+    <!-- 搜索与筛选 -->
+    <dimen name="search_bar_height">48dp</dimen>
+    <dimen name="filter_button_size">48dp</dimen>
+    <dimen name="filter_popup_width">216dp</dimen>
+    <dimen name="popup_elevation">8dp</dimen>
 
     <!-- 触控区最小尺寸（无障碍） -->
     <dimen name="min_touch_target">48dp</dimen>

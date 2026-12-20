@@ -150,6 +150,9 @@
 | 列表项 | 同上，纵向间距 8dp；涟漪由 `selectableItemBackground` 提供 |
 | 状态标签 | `labelSmall` + 8dp 圆角 + 水平 8dp / 垂直 2dp 内边距，颜色由状态注入 |
 | 顶部栏 | 透明背景、无阴影，标题 `titleLarge`，副标题 `labelMedium` 显示「正在监听 · N 条记录」 |
+| 搜索胶囊 | 48dp 高 + 24dp 全圆角（`radius_pill`）+ `surfaceContainerHigh`，前置 18dp 搜索图标，提示文字「关键词」 |
+| 筛选按钮 | 48dp 圆形 `MaterialButton`（`Widget.ZYNH.Button.Filter`），默认 `secondaryContainer` / `onSecondaryContainer`，启用排序后改为 `primaryContainer` / `onPrimaryContainer` |
+| 排序卡片 | `PopupWindow` + `Widget.ZYNH.Card.Popup`（`surfaceContainer`、12dp 圆角、8dp 阴影），每行 48dp，选中项左侧 18dp ✓ + 主色文字 |
 | 底部导航 | `BottomNavigationView` + `secondaryContainer` 活动指示器，容器色 `surfaceContainer` |
 | 空状态 | 88dp 圆形 `secondaryContainer` 底 + 32dp 图标 + 标题/说明/主行动按钮 |
 | 权限提示条 | `error_container` 卡片，图标 + 标题 + 说明 + 文本按钮，未授权时常驻 |
@@ -167,6 +170,21 @@
 | 主题切换 | `recreate()` + `onResume` 再次应用主题 | 一次 `setDefaultNightMode` 由框架统一重建 | 消除重复重建与闪烁 |
 | 空状态 | 灰色信息图标 + 两行文字 | 圆形容器图标 + 标题/说明/「去开启」按钮 | 空状态可操作 |
 | 搜索 | 无 | 顶部栏 `SearchView`，按应用/标题/正文/包名过滤 | 历史记录量大时的核心诉求 |
+| 搜索（二次改造） | 顶部栏折叠 `SearchView`，逐字符实时过滤 | 顶部常驻胶囊搜索框（48dp 高、24dp 全圆角、`surfaceContainerHigh`），回车 / 键盘搜索键才提交关键词 | 搜索入口常驻可见，一眼可用；输入长关键词时列表不再逐字符重排 |
+| 排序筛选 | 无（固定时间倒序） | 搜索框右侧 48dp 圆形按钮，点击弹出排序卡片：默认 / A-Z / Z-A / 通知时间最早 / 通知时间最晚，选中项左侧显示 ✓ | 记录量大时按应用或时间定位，减少滚动 |
+
+### 5.1 搜索与排序细则
+
+- **搜索**：只匹配「应用名 / 标题 / 正文 / 包名」，忽略大小写；空关键词等于不过滤。
+  提交时机为回车或输入法搜索键，输入框右侧的清除按钮会立即恢复完整列表。
+- **默认**：沿用数据库 `ORDER BY timestamp DESC, id DESC`，即纯时间倒序。
+- **A-Z / Z-A**：按来源应用名排序，使用 `java.text.Collator`（强度 `PRIMARY`）做语言敏感比较，
+  中文按拼音、英文忽略大小写；同名卡片之间仍按时间倒序，保证顺序稳定。
+- **通知时间最早 / 最晚**：按卡片代表时间排序。堆叠卡片取「最新一条」的时间作为代表时间，
+  卡片内部始终保留时间倒序（正面永远是最新消息），排序只改变卡片之间的顺序。
+- **状态可见**：排序非「默认」时，筛选按钮由 `secondaryContainer` 切换为 `primaryContainer`，
+  作为「列表已被重新排序」的常驻提示；选中项同时以 ✓ 与主色文字标记。
+- **持久化**：排序方式写入 `notification_prefs.sort_mode`，冷启动沿用上次选择。
 
 ## 6. 可访问性
 

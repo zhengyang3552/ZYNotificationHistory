@@ -18,7 +18,8 @@ ZYNotificationHistory 是一款 Android 应用程序，用于记录和查看系�
 - **实时监听**：捕获并记录系统推送的通知消息，支持 BigText / Inbox / MessagingStyle 等富文本通知。
 - **本地存储**：使用 Room 数据库本地持久化存储通知记录，不申请网络权限。
 - **列表展示**：时间线视图纯按时间倒序（最新通知在最上面，常驻通知同样按时间排序、不再置顶），卡片式布局区分来源、标题、正文与状态。
-- **搜索**：按应用名、标题、正文、包名实时过滤。
+- **搜索**：顶部常驻胶囊搜索框，按应用名、标题、正文、包名匹配，回车（或输入法搜索键）提交，输入框右侧一键清空。
+- **排序筛选**：搜索框右侧圆形按钮弹出排序卡片——默认（时间倒序）/ A-Z / Z-A / 通知时间最早 / 通知时间最晚，选中项带 ✓，选择会记住。
 - **记录管理**：侧滑或长按删除（可撤销）、查看详情、复制正文、一键清空。
 - **保留上限**：可设置 500 / 1000 / 5000 条或不限制，超出后自动清理最早记录。
 - **设置中心**：主题模式（跟随系统 / 浅色 / 深色）、动态取色（Android 12+ 壁纸取色）、时间格式（相对 / 精确）、是否显示包名、权限与存储管理。
@@ -34,7 +35,7 @@ ZYNotificationHistory 是一款 Android 应用程序，用于记录和查看系�
 - **数据库**: Room (SQLite)
 - **并发**: Kotlin Coroutines + Flow
 - **构建工具**: Gradle 8.2 / AGP 8.2
-- **UI 组件**: Material 3, RecyclerView, CoordinatorLayout, SearchView, ViewBinding
+- **UI 组件**: Material 3, RecyclerView, CoordinatorLayout, 自定义搜索胶囊 + PopupWindow 排序卡片, ViewBinding
 
 ## 🎨 设计系统
 

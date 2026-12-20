@@ -27,6 +27,85 @@
             app:menu="@menu/menu_main"
             app:title="@string/main_title" />
 
+        <!--
+          搜索行：常驻胶囊搜索框 + 圆形筛选按钮。
+          搜索框默认提示「关键词」，回车（IME_ACTION_SEARCH / 硬件 Enter）才提交过滤，
+          避免输入过程中列表反复重排；筛选按钮点击后在锚点下方弹出排序卡片。
+        -->
+        <LinearLayout
+            android:id="@+id/search_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/screen_margin"
+            android:paddingTop="@dimen/space_xs"
+            android:paddingEnd="@dimen/screen_margin"
+            android:paddingBottom="@dimen/space_sm">
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/search_bar"
+                style="@style/Widget.ZYNH.Card.Search"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/search_bar_height"
+                android:layout_weight="1">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="@dimen/space_lg"
+                    android:paddingEnd="@dimen/space_sm">
+
+                    <ImageView
+                        android:id="@+id/iv_search"
+                        android:layout_width="@dimen/icon_size_sm"
+                        android:layout_height="@dimen/icon_size_sm"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_search_24"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+
+                    <EditText
+                        android:id="@+id/et_search"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="@dimen/space_md"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:gravity="center_vertical"
+                        android:hint="@string/search_hint"
+                        android:imeOptions="actionSearch|flagNoExtractUi"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textAppearance="?attr/textAppearanceBodyLarge"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textColorHint="?attr/colorOnSurfaceVariant" />
+
+                    <ImageButton
+                        android:id="@+id/btn_clear_search"
+                        android:layout_width="@dimen/min_touch_target"
+                        android:layout_height="@dimen/min_touch_target"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/search_clear"
+                        android:padding="@dimen/space_md"
+                        android:src="@drawable/ic_close_24"
+                        android:visibility="gone"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_filter"
+                style="@style/Widget.ZYNH.Button.Filter"
+                android:layout_marginStart="@dimen/space_sm"
+                android:contentDescription="@string/filter_action"
+                app:icon="@drawable/ic_filter_list_24"
+                app:iconSize="@dimen/icon_size_md" />
+        </LinearLayout>
+
         <!-- 权限提示条：未授权时常驻显示，授权后收起 -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/card_permission"

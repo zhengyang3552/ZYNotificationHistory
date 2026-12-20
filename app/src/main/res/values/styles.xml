@@ -28,6 +28,35 @@
         <item name="cardBackgroundColor">?attr/colorErrorContainer</item>
     </style>
 
+    <!-- 搜索胶囊：M3 搜索栏形状（高度一半的圆角）+ 最高一级容器色，与列表卡片拉开层次 -->
+    <style name="Widget.ZYNH.Card.Search" parent="Widget.ZYNH.Card">
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="cardCornerRadius">@dimen/radius_pill</item>
+    </style>
+
+    <!-- 筛选结果卡片（PopupWindow 内容）：浮层用容器色 + 阴影表达高度 -->
+    <style name="Widget.ZYNH.Card.Popup" parent="Widget.ZYNH.Card">
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
+        <item name="cardCornerRadius">@dimen/radius_md</item>
+        <item name="cardElevation">@dimen/popup_elevation</item>
+    </style>
+
+    <!-- 圆形筛选按钮：48dp 触控区，容器色由代码按「是否启用筛选」切换 -->
+    <style name="Widget.ZYNH.Button.Filter" parent="Widget.Material3.Button.IconButton">
+        <item name="android:layout_width">@dimen/filter_button_size</item>
+        <item name="android:layout_height">@dimen/filter_button_size</item>
+        <item name="android:minWidth">@dimen/filter_button_size</item>
+        <item name="android:minHeight">@dimen/filter_button_size</item>
+        <item name="android:padding">0dp</item>
+        <item name="insetTop">0dp</item>
+        <item name="insetBottom">0dp</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="cornerRadius">@dimen/radius_pill</item>
+        <item name="backgroundTint">?attr/colorSecondaryContainer</item>
+        <item name="iconTint">?attr/colorOnSecondaryContainer</item>
+    </style>
+
     <!-- 状态标签：语义色由代码按状态注入，这里只固定排版与形状 -->
     <style name="Widget.ZYNH.Tag" parent="">
         <item name="android:layout_width">wrap_content</item>

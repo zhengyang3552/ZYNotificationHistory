@@ -6,9 +6,18 @@
     <string name="main_title">通知历史</string>
     <string name="main_subtitle_recording">正在监听 · %1$d 条记录</string>
     <string name="main_subtitle_idle">未开启通知使用权</string>
-    <string name="menu_search">搜索</string>
     <string name="menu_settings">设置</string>
-    <string name="search_hint">搜索应用、标题或内容</string>
+    <string name="search_hint">关键词</string>
+    <string name="search_clear">清除搜索内容</string>
+
+    <!-- 筛选（排序） -->
+    <string name="filter_action">筛选</string>
+    <string name="filter_action_active">筛选，当前 %1$s</string>
+    <string name="sort_default">默认</string>
+    <string name="sort_name_asc">A-Z</string>
+    <string name="sort_name_desc">Z-A</string>
+    <string name="sort_time_oldest">通知时间最早</string>
+    <string name="sort_time_newest">通知时间最晚</string>
 
     <!-- 权限提示 -->
     <string name="permission_title_needed">需要「通知使用权」</string>

@@ -15,9 +15,17 @@ sealed class DisplayItem {
     /** 稳定标识，供 DiffUtil 与展开状态记忆使用 */
     abstract val key: String
 
+    /** 卡片代表时间：堆叠取最新一条，供「通知时间最早 / 最晚」排序使用 */
+    abstract val latestTimestamp: Long
+
+    /** 按应用名排序用的键：应用名缺失时退化为包名 */
+    abstract val sortAppName: String
+
     /** 独立卡片：单条普通通知或常驻通知 */
     data class Single(val record: NotificationEntity) : DisplayItem() {
         override val key: String = "single-${record.id}"
+        override val latestTimestamp: Long get() = record.timestamp
+        override val sortAppName: String get() = record.appName.ifBlank { record.packageName }
     }
 
     /**
@@ -31,6 +39,8 @@ sealed class DisplayItem {
         override val key: String = "stack-$packageName"
         val latest: NotificationEntity get() = records.first()
         val history: List<NotificationEntity> get() = records.drop(1)
+        override val latestTimestamp: Long get() = latest.timestamp
+        override val sortAppName: String get() = latest.appName.ifBlank { packageName }
     }
 
     companion object {
