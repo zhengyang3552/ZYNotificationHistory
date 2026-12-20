@@ -501,9 +501,9 @@ class MainActivity : AppCompatActivity() {
             }
         )
         val targetWidth = if (focused) {
-            resources.getDimension(R.dimen.stroke_focus)
+            resources.getDimensionPixelSize(R.dimen.stroke_focus)
         } else {
-            resources.getDimension(R.dimen.divider_thickness)
+            resources.getDimensionPixelSize(R.dimen.divider_thickness)
         }
 
         val startColor = searchStrokeColor
@@ -519,7 +519,8 @@ class MainActivity : AppCompatActivity() {
                 val color = evaluator.evaluate(fraction, startColor, targetColor) as Int
                 searchStrokeColor = color
                 binding.searchBar.setStrokeColor(color)
-                binding.searchBar.strokeWidth = startWidth + (targetWidth - startWidth) * fraction
+                binding.searchBar.strokeWidth =
+                    (startWidth + (targetWidth - startWidth) * fraction).roundToInt()
             }
             start()
         }
