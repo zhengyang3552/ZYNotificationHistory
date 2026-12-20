@@ -24,7 +24,7 @@ import com.google.android.material.color.MaterialColors
  * - 卡片右边缘与筛选按钮右边缘对齐，紧贴按钮下方弹出。
  */
 class FilterPopup(
-    context: Context,
+    private val context: Context,
     private val onSortSelected: (SortMode) -> Unit
 ) {
 
@@ -45,7 +45,7 @@ class FilterPopup(
         inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
     }
 
-    private class Row(val check: ImageView, val label: TextView)
+    private class Row(val root: View, val check: ImageView, val label: TextView)
 
     private val rows = LinkedHashMap<SortMode, Row>()
 
@@ -71,7 +71,7 @@ class FilterPopup(
                 onSortSelected(mode)
             }
             container.addView(row)
-            rows[mode] = Row(row.findViewById(R.id.iv_filter_check), label)
+            rows[mode] = Row(row, row.findViewById(R.id.iv_filter_check), label)
         }
     }
 
@@ -94,6 +94,13 @@ class FilterPopup(
             val checked = mode == selected
             row.check.isInvisible = !checked
             row.label.setTextColor(if (checked) selectedTextColor else normalTextColor)
+            // 让读屏软件能播报「已选择」状态，而不是只靠左侧 ✓ 的视觉差异
+            row.root.isSelected = checked
+            row.root.contentDescription = if (checked) {
+                context.getString(R.string.sort_option_selected, row.label.text)
+            } else {
+                row.label.text
+            }
         }
     }
 }

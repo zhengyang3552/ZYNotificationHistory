@@ -7,12 +7,15 @@
       布局文件里只写业务结构，不再重复 padding、圆角、文字色。
     -->
 
-    <!-- 卡片：M3 的层级靠 surface container 色阶表达，因此取消阴影 -->
+    <!-- 卡片：M3 的层级靠 surface container 色阶表达，取消阴影；
+         加 1dp outlineVariant 细描边：浅色下卡片与背景仅差 ~4% 明度，
+         细描边是 M3 outlined card 的标准做法，明暗两种主题都能界定卡片边界 -->
     <style name="Widget.ZYNH.Card" parent="Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">?attr/colorSurfaceContainerLow</item>
         <item name="cardCornerRadius">@dimen/radius_lg</item>
         <item name="cardElevation">0dp</item>
-        <item name="strokeWidth">0dp</item>
+        <item name="strokeWidth">@dimen/divider_thickness</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
         <item name="rippleColor">@android:color/transparent</item>
     </style>
 
@@ -23,9 +26,19 @@
         <item name="android:focusable">true</item>
     </style>
 
-    <!-- 强调卡片：用于需要用户立即处理的提示（如未授权） -->
+    <!-- 强调卡片：用于需要用户立即处理的提示（如未授权）；保持无描边，避免灰色描边削弱错误色语义 -->
     <style name="Widget.ZYNH.Card.Alert" parent="Widget.ZYNH.Card">
         <item name="cardBackgroundColor">?attr/colorErrorContainer</item>
+        <item name="strokeWidth">0dp</item>
+    </style>
+
+    <!-- 堆叠卡片外框：描边交给正面卡片（bg_stack_front），避免外框与内层卡片出现双描边；
+         外框圆角与正面卡片一致（12dp），防止内层描边在底部两角露出 4dp 色差 -->
+    <style name="Widget.ZYNH.Card.Stack" parent="Widget.ZYNH.Card">
+        <item name="strokeWidth">0dp</item>
+        <item name="cardCornerRadius">@dimen/radius_md</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
     </style>
 
     <!-- 搜索胶囊：M3 搜索栏形状（高度一半的圆角）+ 最高一级容器色，与列表卡片拉开层次 -->
@@ -34,11 +47,12 @@
         <item name="cardCornerRadius">@dimen/radius_pill</item>
     </style>
 
-    <!-- 筛选结果卡片（PopupWindow 内容）：浮层用容器色 + 阴影表达高度 -->
+    <!-- 筛选结果卡片（PopupWindow 内容）：浮层用容器色 + 阴影表达高度，不再叠描边 -->
     <style name="Widget.ZYNH.Card.Popup" parent="Widget.ZYNH.Card">
         <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
         <item name="cardCornerRadius">@dimen/radius_md</item>
         <item name="cardElevation">@dimen/popup_elevation</item>
+        <item name="strokeWidth">0dp</item>
     </style>
 
     <!-- 圆形筛选按钮：48dp 触控区，容器色由代码按「是否启用筛选」切换 -->
@@ -101,7 +115,8 @@
         <item name="android:background">?attr/selectableItemBackground</item>
     </style>
 
-    <!-- 分段按钮（用于主题/时间格式等互斥选项） -->
+    <!-- 分段按钮（用于主题/时间格式等互斥选项）：
+         M3 按钮视觉高度 40dp，MaterialButton 会自动把触控区扩到 48dp，无需放大视觉高度 -->
     <style name="Widget.ZYNH.SegmentedButton" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:minHeight">40dp</item>
         <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>

@@ -48,6 +48,8 @@
     <dimen name="filter_button_size">48dp</dimen>
     <dimen name="filter_popup_width">216dp</dimen>
     <dimen name="popup_elevation">8dp</dimen>
+    <!-- 输入框聚焦描边：静息 1dp outline → 聚焦 2dp primary -->
+    <dimen name="stroke_focus">2dp</dimen>
 
     <!-- 触控区最小尺寸（无障碍） -->
     <dimen name="min_touch_target">48dp</dimen>

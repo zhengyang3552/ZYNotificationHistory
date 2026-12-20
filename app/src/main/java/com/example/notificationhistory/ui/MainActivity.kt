@@ -1,5 +1,7 @@
 package com.example.notificationhistory.ui
 
+import android.animation.ArgbEvaluator
+import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -8,6 +10,9 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.view.animation.DecelerateInterpolator
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -24,6 +29,7 @@ import com.example.notificationhistory.R
 import com.example.notificationhistory.adapter.NotificationAdapter
 import com.example.notificationhistory.data.NotificationEntity
 import com.example.notificationhistory.databinding.ActivityMainBinding
+import com.example.notificationhistory.util.AppIconCache
 import com.example.notificationhistory.util.AppPreferences
 import com.example.notificationhistory.util.NotificationAccess
 import com.example.notificationhistory.util.TimeUtil
@@ -32,6 +38,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * 主界面：通知历史列表。
@@ -64,6 +71,13 @@ class MainActivity : AppCompatActivity() {
     /** 已渲染的搜索词：搜索词变化时把列表重新滚到顶部 */
     private var renderedQuery = ""
 
+    /** 已启用排序 chip 是否处于显示状态（用于只在状态翻转时播放动画） */
+    private var sortChipVisible = false
+
+    /** 搜索框描边动画：聚焦时 outline → primary，并把描边从 1dp 动画到 2dp */
+    private var searchStrokeAnimator: ValueAnimator? = null
+    private var searchStrokeColor = 0
+
     /**
      * 显示配置缓存：onResume 读一次 SharedPreferences 后，
      * 渲染流程（可能被数据库 Flow 高频触发）直接复用，不再反复读取。
@@ -73,6 +87,13 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         /** 相对时间刷新周期：足够「实时」，又不会造成无谓的重绘 */
         const val TIME_REFRESH_INTERVAL_MS = 15_000L
+
+        /** 搜索框聚焦过渡：控制在 150–200ms，符合扁平风格「快速、不抢戏」的动效基调 */
+        const val SEARCH_FOCUS_ANIM_MS = 180L
+
+        /** 已启用排序 chip 的出现 / 收起时长 */
+        const val SORT_CHIP_SHOW_MS = 180L
+        const val SORT_CHIP_HIDE_MS = 140L
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,6 +124,13 @@ class MainActivity : AppCompatActivity() {
         render(latestState)
     }
 
+    override fun onDestroy() {
+        // 活动销毁时取消描边动画，避免动画回调持有已销毁的视图
+        searchStrokeAnimator?.cancel()
+        searchStrokeAnimator = null
+        super.onDestroy()
+    }
+
     // ---------------------------------------------------------------- 初始化
 
     private fun setupToolbar() {
@@ -125,9 +153,20 @@ class MainActivity : AppCompatActivity() {
      * 历史记录量大时，逐字符过滤会让列表持续重排、打断输入。
      */
     private fun setupSearchBar() {
+        // 静息态描边：outlineVariant；聚焦后由 animateSearchStroke() 过渡到 primary
+        searchStrokeColor = MaterialColors.getColor(
+            binding.searchBar,
+            com.google.android.material.R.attr.colorOutlineVariant
+        )
+        binding.searchBar.setStrokeColor(searchStrokeColor)
+
         binding.searchBar.setOnClickListener {
             binding.etSearch.requestFocus()
             showKeyboard()
+        }
+
+        binding.etSearch.setOnFocusChangeListener { _, hasFocus ->
+            animateSearchStroke(hasFocus)
         }
 
         binding.etSearch.doOnTextChanged { text, _, _, _ ->
@@ -152,6 +191,9 @@ class MainActivity : AppCompatActivity() {
         binding.btnClearSearch.setOnClickListener { clearSearch() }
 
         binding.btnFilter.setOnClickListener { toggleFilterPopup() }
+
+        // chip 本身就是「清除排序」动作：整枚可点，避免只靠关闭小图标（触控区过小）
+        binding.chipSort.setOnClickListener { viewModel.onSortChange(SortMode.DEFAULT) }
     }
 
     private fun setupRecyclerView() {
@@ -195,7 +237,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupPermissionBanner() {
         binding.btnPermission.setOnClickListener { openNotificationAccessSettings() }
-        binding.btnEmptyAction.setOnClickListener { openNotificationAccessSettings() }
+        // 空状态按钮在不同场景下承担不同动作：搜索无结果 → 清除搜索；否则 → 去开权限
+        binding.btnEmptyAction.setOnClickListener {
+            if (latestState.isSearching) clearSearch() else openNotificationAccessSettings()
+        }
     }
 
     private fun setupFab() {
@@ -269,27 +314,22 @@ class MainActivity : AppCompatActivity() {
             if (resetScroll) binding.recyclerView.scrollToPosition(0)
         }
         renderFilterButton(state.sort)
+        renderSortChip(state.sort)
 
         binding.recyclerView.isVisible = state.hasRecords
         binding.emptyState.isVisible = !state.hasRecords
         binding.fabClearAll.isVisible = state.totalCount > 0
 
-        binding.toolbar.subtitle = if (permissionGranted) {
-            getString(R.string.main_subtitle_recording, state.totalCount)
-        } else {
-            getString(R.string.main_subtitle_idle)
+        binding.toolbar.subtitle = when {
+            !permissionGranted -> getString(R.string.main_subtitle_idle)
+            state.isSearching || state.sort != SortMode.DEFAULT ->
+                getString(R.string.main_subtitle_filtered, state.records.size, state.totalCount)
+
+            else -> getString(R.string.main_subtitle_recording, state.totalCount)
         }
 
         if (!state.hasRecords) {
-            binding.tvEmptyTitle.setText(R.string.empty_title)
-            if (state.isSearching) {
-                binding.tvEmptyMessage.text =
-                    getString(R.string.empty_message_filtered, state.query)
-                binding.btnEmptyAction.isVisible = false
-            } else {
-                binding.tvEmptyMessage.setText(R.string.empty_message)
-                binding.btnEmptyAction.isVisible = !permissionGranted
-            }
+            renderEmptyState(state)
         }
     }
 
@@ -334,6 +374,71 @@ class MainActivity : AppCompatActivity() {
         } else {
             getString(R.string.filter_action)
         }
+    }
+
+    /**
+     * 已启用排序的显性提示。
+     *
+     * 只靠筛选按钮变色表达「列表已被重新排序」不够明确（颜色不是唯一标识），
+     * 这里用一枚可点即清除的 chip 把当前顺序写出来；出现/收起各 180ms / 140ms。
+     */
+    private fun renderSortChip(sort: SortMode) {
+        val active = sort != SortMode.DEFAULT
+        if (active) {
+            val label = getString(sort.labelRes)
+            binding.chipSort.text = getString(R.string.sort_chip_label, label)
+            binding.chipSort.contentDescription =
+                getString(R.string.sort_chip_description, label)
+        }
+
+        if (active == sortChipVisible) return
+        sortChipVisible = active
+        binding.chipSort.animate().cancel()
+
+        if (active) {
+            binding.chipSort.alpha = 0f
+            binding.chipSort.translationY = -dp(6).toFloat()
+            binding.chipSort.isVisible = true
+            binding.chipSort.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(SORT_CHIP_SHOW_MS)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        } else {
+            binding.chipSort.animate()
+                .alpha(0f)
+                .translationY(-dp(6).toFloat())
+                .setDuration(SORT_CHIP_HIDE_MS)
+                .withEndAction { binding.chipSort.isVisible = false }
+                .start()
+        }
+    }
+
+    /**
+     * 空状态分场景，避免「死胡同」：
+     * - 搜索无结果 → 说明原因 + 「清除搜索」；
+     * - 未授权 → 「去开启」跳系统设置；
+     * - 已授权但还没有记录 → 只说明「通知会自动出现在这里」，不塞无效按钮。
+     */
+    private fun renderEmptyState(state: MainUiState) {
+        val searching = state.isSearching
+
+        binding.ivEmptyIcon.setImageResource(
+            if (searching) R.drawable.ic_search_24 else R.drawable.ic_inbox_24
+        )
+        binding.tvEmptyTitle.setText(
+            if (searching) R.string.empty_search_title else R.string.empty_title
+        )
+        binding.tvEmptyMessage.text = if (searching) {
+            getString(R.string.empty_search_message, state.query)
+        } else {
+            getString(R.string.empty_message)
+        }
+        binding.btnEmptyAction.isVisible = searching || !permissionGranted
+        binding.btnEmptyAction.setText(
+            if (searching) R.string.action_clear_search else R.string.empty_action
+        )
     }
 
     // ---------------------------------------------------------------- 搜索与筛选
@@ -381,6 +486,46 @@ class MainActivity : AppCompatActivity() {
         val manager = getSystemService(InputMethodManager::class.java) ?: return
         manager.hideSoftInputFromWindow(binding.etSearch.windowToken, 0)
     }
+
+    /**
+     * 搜索框聚焦过渡：描边颜色 outlineVariant → primary，宽度 1dp → 2dp。
+     * 用属性动画而不是直接换背景，既能提示「已聚焦」，也不改变布局尺寸（不抖动）。
+     */
+    private fun animateSearchStroke(focused: Boolean) {
+        val targetColor = MaterialColors.getColor(
+            binding.searchBar,
+            if (focused) {
+                com.google.android.material.R.attr.colorPrimary
+            } else {
+                com.google.android.material.R.attr.colorOutlineVariant
+            }
+        )
+        val targetWidth = if (focused) {
+            resources.getDimension(R.dimen.stroke_focus)
+        } else {
+            resources.getDimension(R.dimen.divider_thickness)
+        }
+
+        val startColor = searchStrokeColor
+        val startWidth = binding.searchBar.strokeWidth
+        val evaluator = ArgbEvaluator()
+
+        searchStrokeAnimator?.cancel()
+        searchStrokeAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = SEARCH_FOCUS_ANIM_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                val fraction = animator.animatedFraction
+                val color = evaluator.evaluate(fraction, startColor, targetColor) as Int
+                searchStrokeColor = color
+                binding.searchBar.setStrokeColor(color)
+                binding.searchBar.strokeWidth = startWidth + (targetWidth - startWidth) * fraction
+            }
+            start()
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
     // ---------------------------------------------------------------- 交互
 
@@ -456,35 +601,64 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /**
+     * 详情弹窗。
+     *
+     * 改造前是一整段「应用：… 包名：… 时间：…」的拼接文本，信息密度高但难扫读；
+     * 现在按「来源 → 状态/接收时间 → 标题 → 正文块」分层，长正文可滚动、可选中复制，
+     * 删除仍走统一的确认 + Snackbar 撤销流程。
+     */
     private fun showDetail(record: NotificationEntity) {
-        val message = buildString {
-            append(getString(R.string.detail_app)).append("：").append(record.appName).append('\n')
-            append(getString(R.string.detail_package)).append("：")
-                .append(record.packageName).append('\n')
-            append(getString(R.string.detail_time)).append("：")
-                .append(TimeUtil.formatAbsoluteWithSeconds(record.timestamp)).append('\n')
-            append(getString(R.string.detail_state)).append("：")
-                .append(tagLabel(record)).append("\n\n")
-            append(getString(R.string.detail_content)).append("：\n")
-            append(record.content.ifBlank { getString(R.string.content_placeholder) })
+        val view = layoutInflater.inflate(R.layout.dialog_notification_detail, null)
+
+        val icon = view.findViewById<ImageView>(R.id.iv_detail_icon)
+        icon.tag = record.packageName
+        val cachedIcon = AppIconCache.get(record.packageName)
+        if (cachedIcon != null) {
+            icon.setImageDrawable(cachedIcon)
+        } else {
+            icon.setImageResource(android.R.drawable.sym_def_app_icon)
+            AppIconCache.loadAsync(this, record.packageName) { drawable ->
+                // 弹窗可能已关闭，仍校验包名，避免把图标贴到错误的应用上
+                if (icon.tag == record.packageName) icon.setImageDrawable(drawable)
+            }
         }
 
-        MaterialAlertDialogBuilder(this)
-            .setTitle(record.title.ifBlank { getString(R.string.detail_title) })
-            .setMessage(message)
-            .setNegativeButton(R.string.action_cancel, null)
+        view.findViewById<TextView>(R.id.tv_detail_app).text =
+            record.appName.ifBlank { getString(R.string.unknown_app) }
+
+        val packageView = view.findViewById<TextView>(R.id.tv_detail_package)
+        packageView.isVisible = record.packageName.isNotBlank()
+        packageView.text = record.packageName
+
+        NotificationTagStyle.applyTo(view.findViewById(R.id.chip_detail_tag), record)
+
+        view.findViewById<TextView>(R.id.tv_detail_time).text = getString(
+            R.string.detail_received_at,
+            TimeUtil.formatAbsoluteWithSeconds(record.timestamp)
+        )
+
+        view.findViewById<TextView>(R.id.tv_detail_title).text =
+            record.title.ifBlank { getString(R.string.detail_title) }
+
+        view.findViewById<TextView>(R.id.tv_detail_content).text =
+            record.content.ifBlank { getString(R.string.content_placeholder) }
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(view)
+            .setNegativeButton(R.string.action_close, null)
             .setNeutralButton(R.string.action_copy) { _, _ -> copyToClipboard(record) }
             .setPositiveButton(R.string.action_delete) { _, _ -> deleteWithUndo(record) }
-            .show()
-    }
+            .create()
 
-    private fun tagLabel(record: NotificationEntity): String = getString(
-        when {
-            record.isDeleted -> R.string.tag_removed
-            record.isOngoing -> R.string.tag_ongoing
-            else -> R.string.tag_normal
+        // 删除是破坏性动作：只让该按钮使用 error 色，其余操作保持中性
+        dialog.setOnShowListener {
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(
+                MaterialColors.getColor(view, com.google.android.material.R.attr.colorError)
+            )
         }
-    )
+        dialog.show()
+    }
 
     private fun copyToClipboard(record: NotificationEntity) {
         val text = record.content.ifBlank { record.title }

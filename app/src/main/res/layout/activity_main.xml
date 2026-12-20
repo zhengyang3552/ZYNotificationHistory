@@ -47,13 +47,14 @@
                 android:id="@+id/search_bar"
                 style="@style/Widget.ZYNH.Card.Search"
                 android:layout_width="0dp"
-                android:layout_height="@dimen/search_bar_height"
+                android:layout_height="wrap_content"
                 android:layout_weight="1">
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:gravity="center_vertical"
+                    android:minHeight="@dimen/search_bar_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/space_lg"
                     android:paddingEnd="@dimen/space_sm">
@@ -69,7 +70,7 @@
                     <EditText
                         android:id="@+id/et_search"
                         android:layout_width="0dp"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:layout_marginStart="@dimen/space_md"
                         android:layout_weight="1"
                         android:background="@null"
@@ -79,6 +80,7 @@
                         android:importantForAutofill="no"
                         android:inputType="text"
                         android:maxLines="1"
+                        android:minHeight="@dimen/min_touch_target"
                         android:singleLine="true"
                         android:textAppearance="?attr/textAppearanceBodyLarge"
                         android:textColor="?attr/colorOnSurface"
@@ -102,9 +104,31 @@
                 style="@style/Widget.ZYNH.Button.Filter"
                 android:layout_marginStart="@dimen/space_sm"
                 android:contentDescription="@string/filter_action"
-                app:icon="@drawable/ic_filter_list_24"
+                app:icon="@drawable/ic_filter_alt_24"
                 app:iconSize="@dimen/icon_size_md" />
         </LinearLayout>
+
+        <!--
+          已启用排序时的常驻提示：把「当前顺序」从隐藏的菜单里显性化。
+          整枚 chip 可点即清除排序（Assist chip 的 48dp 触控区由组件保证），
+          避免只靠按钮变色表达状态（颜色不是唯一标识）。
+        -->
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chip_sort"
+            style="@style/Widget.Material3.Chip.Assist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/screen_margin"
+            android:layout_marginEnd="@dimen/screen_margin"
+            android:layout_marginBottom="@dimen/space_sm"
+            android:textColor="?attr/colorOnSecondaryContainer"
+            android:visibility="gone"
+            app:chipBackgroundColor="?attr/colorSecondaryContainer"
+            app:chipIcon="@drawable/ic_close_24"
+            app:chipIconSize="@dimen/icon_size_sm"
+            app:chipIconTint="?attr/colorOnSecondaryContainer"
+            app:chipStrokeWidth="0dp"
+            app:ensureMinTouchTargetSize="true" />
 
         <!-- 权限提示条：未授权时常驻显示，授权后收起 -->
         <com.google.android.material.card.MaterialCardView
@@ -211,6 +235,7 @@
                     android:background="@drawable/bg_empty_state">
 
                     <ImageView
+                        android:id="@+id/iv_empty_icon"
                         android:layout_width="@dimen/empty_state_icon_size"
                         android:layout_height="@dimen/empty_state_icon_size"
                         android:layout_gravity="center"
@@ -224,6 +249,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_lg"
+                    android:accessibilityLiveRegion="polite"
                     android:text="@string/empty_title"
                     android:textAppearance="?attr/textAppearanceTitleMedium"
                     android:textColor="?attr/colorOnSurface" />
@@ -252,6 +278,7 @@
 
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/fab_clear_all"
+        style="@style/Widget.Material3.ExtendedFloatingActionButton.Secondary"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"

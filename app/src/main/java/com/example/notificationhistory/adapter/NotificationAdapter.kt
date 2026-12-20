@@ -218,8 +218,6 @@ class NotificationAdapter(
             bindTag(latest)
             bindIcon(latest)
 
-            tvCount.text = context.getString(R.string.stack_count, item.records.size)
-
             // 点击分区（自内向外优先消费）：
             // - 底部切换条（标签/计数/箭头整行）= 展开/收起；
             // - 正面卡片消息内容区 = 打开最新一条详情；
@@ -264,6 +262,11 @@ class NotificationAdapter(
          */
         private fun renderHistory(item: DisplayItem.Stack, options: DisplayOptions, expanded: Boolean) {
             val context = itemView.context
+            // 切换条同时承担「当前状态」与「可执行动作」：共 N 条 · 展开 / 收起
+            tvCount.text = context.getString(
+                if (expanded) R.string.stack_toggle_collapse else R.string.stack_toggle_expand,
+                item.records.size
+            )
             ivChevron.animate()
                 .rotation(if (expanded) 90f else 0f)
                 .setDuration(150)
