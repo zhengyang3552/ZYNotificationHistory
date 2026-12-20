@@ -246,6 +246,7 @@ class MainActivity : AppCompatActivity() {
                 val position = viewHolder.bindingAdapterPosition
                 if (position == RecyclerView.NO_POSITION) return
                 when (val item = adapter.currentList.getOrNull(position)) {
+                    is DisplayItem.DateHeader -> Unit
                     is DisplayItem.Stack -> deleteGroupWithUndo(item)
                     is DisplayItem.Single -> item.record.let(::deleteWithUndo)
                     null -> Unit
